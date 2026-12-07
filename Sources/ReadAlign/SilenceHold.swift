@@ -54,6 +54,12 @@ public enum SilenceHold {
     /// to edge and for two with a gap between their marks alike, since the gap can lie in
     /// the next word's own sound. The edge goes no further than the middle of either word,
     /// so a short word keeps the pause after it, and words whose marks overlap keep them.
+    ///
+    /// Where the edge two words share lies in a pause, or no further from one than
+    /// `least_widening`, both words meet in the middle of that pause, and so do two words
+    /// whose marks leave a gap inside one pause. Left at the edge of the pause, the cut
+    /// plays the first of the next word's sound with the word before, or takes it from
+    /// the word it opens.
     public static func widened(
         _ spans: [WordSpan],
         samples: [Float],
@@ -143,29 +149,82 @@ public enum SilenceHold {
                 return frame > 0 && frame < frames.count
                     && frames[frame - 1] >= threshold && frames[frame] >= threshold
             }
-            guard !loud.isEmpty else { continue }
-            let lowest = (word.start + word.end) / 2
-            let highest = (following.start + following.end) / 2
-            let reachable = pauses.compactMap {
-                run -> (distance: TimeInterval, middle: TimeInterval)? in
-                let quietFrom = Double(run.lowerBound) * eachFrame
-                let quietUntil = Double(run.upperBound) * eachFrame
-                let distance =
-                    loud.compactMap { edge -> TimeInterval? in
-                        if quietUntil <= edge.time {
-                            return edge.looksBack ? edge.time - quietUntil : nil
-                        }
-                        return edge.looksOn ? quietFrom - edge.time : nil
-                    }.min() ?? .infinity
-                let middle = (quietFrom + quietUntil) / 2
-                guard distance <= limit, middle >= lowest, middle <= highest else { return nil }
-                return (distance, middle)
-            }
-            guard let nearest = reachable.min(by: { $0.distance < $1.distance }) else { continue }
-            settled[index] = WordSpan(start: word.start, end: nearest.middle)
-            settled[index + 1] = WordSpan(start: nearest.middle, end: following.end)
+            let between = Between(
+                lowest: (word.start + word.end) / 2,
+                highest: (following.start + following.end) / 2
+            )
+            let middle =
+                loud.isEmpty
+                ? middleOfPause(
+                    from: word.end,
+                    to: following.start,
+                    in: pauses,
+                    eachFrame: eachFrame,
+                    sampleRate: sampleRate
+                )
+                : nearestPause(
+                    to: loud,
+                    in: pauses,
+                    eachFrame: eachFrame,
+                    within: limit,
+                    between: between
+                )
+            guard let middle, between.contains(middle) else { continue }
+            settled[index] = WordSpan(start: word.start, end: middle)
+            settled[index + 1] = WordSpan(start: middle, end: following.end)
         }
         return settled
+    }
+
+    private static func nearestPause(
+        to loud: [EdgeInSound],
+        in pauses: [Range<Int>],
+        eachFrame: TimeInterval,
+        within limit: TimeInterval,
+        between: Between
+    ) -> TimeInterval? {
+        let reachable = pauses.compactMap {
+            run -> (distance: TimeInterval, middle: TimeInterval)? in
+            let quietFrom = Double(run.lowerBound) * eachFrame
+            let quietUntil = Double(run.upperBound) * eachFrame
+            let distance =
+                loud.compactMap { edge -> TimeInterval? in
+                    if quietUntil <= edge.time {
+                        return edge.looksBack ? edge.time - quietUntil : nil
+                    }
+                    return edge.looksOn ? quietFrom - edge.time : nil
+                }.min() ?? .infinity
+            let middle = (quietFrom + quietUntil) / 2
+            guard distance <= limit, between.contains(middle) else { return nil }
+            return (distance, middle)
+        }
+        return reachable.min(by: { $0.distance < $1.distance })?.middle
+    }
+
+    private static func middleOfPause(
+        from end: TimeInterval,
+        to start: TimeInterval,
+        in pauses: [Range<Int>],
+        eachFrame: TimeInterval,
+        sampleRate: Double
+    ) -> TimeInterval? {
+        let near = Rules.shared.leastWidening
+        guard
+            let run = pauses.first(where: {
+                Double($0.lowerBound) * eachFrame - near <= end
+                    && start <= Double($0.upperBound) * eachFrame + near
+            })
+        else { return nil }
+        let middle = Double(run.lowerBound + run.upperBound) * eachFrame / 2
+        let moves = (max(abs(middle - end), abs(middle - start)) * sampleRate).rounded()
+        return moves >= (Rules.shared.leastWidening * sampleRate).rounded() ? middle : nil
+    }
+
+    private struct Between {
+        let lowest: TimeInterval
+        let highest: TimeInterval
+
+        func contains(_ time: TimeInterval) -> Bool { lowest <= time && time <= highest }
     }
 
     private struct EdgeInSound {
