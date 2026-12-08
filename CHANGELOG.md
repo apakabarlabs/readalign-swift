@@ -3,13 +3,18 @@
 ## 0.24.0
 
 ### Changed
-- Any number of written words may be matched against one heard word when the heard word
-  is exactly those words written without spaces: a recogniser that hears "a nurse at" and
-  writes "anurseat", or runs a whole line into one word, no longer leaves the words as
-  missed. Before, more than two written words joined one heard word only when the caller
-  vouched for the pair. A heard word that is merely close to the joined words still joins
-  at most two of them.
-- No code change is needed to upgrade.
+- `pair` and `align` match any number of written words against one heard word when the
+  heard word is exactly those words run together: a recogniser that hears "a nurse at"
+  and writes "anurseat", or runs a whole line into one word, no longer leaves the words
+  unmatched. The comparison ignores case, punctuation and Latin accents, as every match
+  does; it does not forgive a single other letter. Before, more than two written words
+  matched one heard word only when the caller's `equivalent` patch table listed them.
+- A heard word that is similar to the joined words but not identical still joins at most
+  two of them, at the join bar of 0.9 similarity as before, and `equivalent` is still
+  asked about runs of at most `vouched_join_span` (six) words.
+- No code change is needed to upgrade. Results change where a recogniser ran three or
+  more words into one: those words now come back matched instead of missed. The Python
+  and Kotlin ports change the same way in 0.24.0.
 
 ## 0.23.0
 
