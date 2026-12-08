@@ -44,6 +44,9 @@ struct Alignment {
 
     func joinedExpected(_ row: Int, _ column: Int, span: Int) -> Double {
         let parts = expected[(row - span + 1)...row]
+        guard span <= Rules.shared.vouchedJoinSpan else {
+            return spelledOut(parts, as: heard[column]) ? 1 : -.infinity
+        }
         guard joinable(parts), !heard[column].isEmpty else {
             return mismatchPenalty
         }
@@ -51,8 +54,19 @@ struct Alignment {
         if equivalent?(joined, heard[column], row >= span ? expected[row - span] : nil) == true {
             return 1
         }
-        guard span <= Self.pair else { return -.infinity }
+        guard span <= Self.pair else {
+            return spelledOut(parts, as: heard[column]) ? 1 : -.infinity
+        }
         return worth(TranscriptAligner.similarity(joined, heard[column]), against: joinThreshold)
+    }
+
+    func spelledOut(_ parts: ArraySlice<String>, as heard: String) -> Bool {
+        joinable(parts) && !heard.isEmpty
+            && TranscriptAligner.fold(parts.joined()) == TranscriptAligner.fold(heard)
+    }
+
+    func joinedExpectedSpans(endingAt row: Int, heardAt column: Int) -> ClosedRange<Int> {
+        Self.pair...min(row, max(Rules.shared.vouchedJoinSpan, heard[column].count))
     }
 
     func joinedPair(_ row: Int, _ column: Int) -> Double {
@@ -94,7 +108,7 @@ struct Alignment {
                     )
                 }
                 if row >= Self.pair {
-                    for span in Self.pair...min(row, Rules.shared.vouchedJoinSpan) {
+                    for span in joinedExpectedSpans(endingAt: row, heardAt: column - 1) {
                         let reached = score[row - span][column - 1]
                         best = max(best, reached + joinedExpected(row - 1, column - 1, span: span))
                     }
@@ -112,7 +126,7 @@ struct Alignment {
     func joinedExpectedSpan(in score: [[Double]], cell: Double, at position: (Int, Int)) -> Int? {
         let (row, column) = position
         guard row >= Self.pair else { return nil }
-        return (Self.pair...min(row, Rules.shared.vouchedJoinSpan)).first { span in
+        return joinedExpectedSpans(endingAt: row, heardAt: column - 1).first { span in
             cell == score[row - span][column - 1]
                 + joinedExpected(row - 1, column - 1, span: span)
         }

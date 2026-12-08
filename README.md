@@ -140,6 +140,8 @@ Loosely, joining swallows the neighbouring word whole: `creatures we` would pass
 
 How many heard words one written word may be spread over comes from print: `swift-footed` is two parts, `world-without-end` three. Anything else may still take a pair, since a recogniser splits a long word wherever it likes.
 
+The other way round, a recogniser may hear every word and write several with no space between: `a nurse at` comes back `anurseat`, and a line said at speed can come back one word. Such a word joins as many written words as its letters hold, but only when the letters are exactly theirs: nothing is missing from it, so no neighbour is swallowed. A heard word that is merely close to the joined words joins at most two of them.
+
 ### Tokens with no letters in them
 
 A numeral, a stray mark, or a token a recogniser emitted for a noise normalises to nothing. Joining onto one is free — it adds nothing to the joined string, so it cannot lower the likeness — and a free join hands that token's whole stretch of the recording to the word beside it. `From 1999 fairest` would give `From` everything up to `fairest`.

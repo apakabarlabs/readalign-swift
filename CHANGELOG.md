@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.24.0
+
+### Changed
+- Any number of written words may be matched against one heard word when the heard word
+  is exactly those words written without spaces: a recogniser that hears "a nurse at" and
+  writes "anurseat", or runs a whole line into one word, no longer leaves the words as
+  missed. Before, more than two written words joined one heard word only when the caller
+  vouched for the pair. A heard word that is merely close to the joined words still joins
+  at most two of them.
+- No code change is needed to upgrade.
+
 ## 0.23.0
 
 ### Changed
