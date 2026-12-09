@@ -46,13 +46,20 @@ public enum Words {
     }
 
     private static func trimmed(_ word: RecognizedWord) -> RecognizedWord? {
-        let scalars = Array(word.text.unicodeScalars)
-        func isFigure(_ index: Int) -> Bool {
-            scalars.indices.contains(index) && Numerals.isFigure(Character(scalars[index]))
+        var scalars: [Unicode.Scalar] = []
+        var alone: [Bool] = []
+        for cluster in TranscriptAligner.clusters(word.text) {
+            let figure = Numerals.isFigure(cluster: cluster)
+            for scalar in cluster.unicodeScalars {
+                scalars.append(scalar)
+                alone.append(figure)
+            }
         }
         func stays(_ index: Int, beside neighbour: Int) -> Bool {
-            if CharacterSet.alphanumerics.contains(scalars[index]) { return true }
-            return Numerals.isSign(Character(scalars[index])) && isFigure(neighbour)
+            if said.contains(scalars[index].properties.generalCategory) { return true }
+            return Numerals.isSign(cluster: String(scalars[index]))
+                && alone.indices.contains(neighbour)
+                && alone[neighbour]
         }
         var start = 0
         var end = scalars.count
@@ -63,4 +70,10 @@ public enum Words {
         text.append(contentsOf: scalars[start..<end])
         return RecognizedWord(text: String(text), start: word.start, end: word.end)
     }
+
+    private static let said: Set<Unicode.GeneralCategory> = [
+        .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
+        .nonspacingMark, .spacingMark, .enclosingMark,
+        .decimalNumber, .letterNumber, .otherNumber
+    ]
 }

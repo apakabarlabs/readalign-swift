@@ -50,18 +50,16 @@ extension TranscriptAligner {
     public static func normalize(_ word: String) -> String {
         let found = clusters(lowercased(word.precomposedStringWithCanonicalMapping))
         func isFigure(_ index: Int) -> Bool {
-            found.indices.contains(index) && found[index].count == 1
-                && Numerals.isFigure(Character(found[index]))
+            found.indices.contains(index) && Numerals.isFigure(cluster: found[index])
         }
         func isSign(_ index: Int) -> Bool {
-            found[index].count == 1 && Numerals.isSign(Character(found[index]))
-                && (isFigure(index - 1) || isFigure(index + 1))
+            Numerals.isSign(cluster: found[index]) && (isFigure(index - 1) || isFigure(index + 1))
         }
         return found.indices
             .filter { index in
                 isLetter(found[index]) || isFigure(index) || isSign(index)
-                    || (isFigure(index - 1) && isFigure(index + 1) && found[index].count == 1
-                        && Numerals.isPunctuation(Character(found[index])))
+                    || (isFigure(index - 1) && isFigure(index + 1)
+                        && Numerals.isPunctuation(cluster: found[index]))
             }
             .map { found[$0] }
             .joined()

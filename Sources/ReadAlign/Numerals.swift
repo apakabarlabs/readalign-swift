@@ -21,24 +21,23 @@ public struct Numerals: Sendable {
     }
 
     struct Readings: Sendable {
-        let parted: Set<String>
-        let said: Set<String>
         let longest: Int
+        private let parted: Automaton
+        private let spoken: Automaton
 
-        init(parted: Set<String>, longest: Int) {
-            self.parted = parted
-            said = Set(parted.map { $0.replacingOccurrences(of: Numerals.pause, with: "") })
-            self.longest = longest
+        init(_ said: Said) {
+            longest = said.longest
+            parted = Automaton(said, keepingPauses: true)
+            spoken = Automaton(said, keepingPauses: false)
         }
-    }
 
-    struct Saying: Hashable {
-        let head: String
-        let last: String
-        let value: Int
-        let words: Int
+        func says(_ words: String) -> Bool {
+            spoken.accepts(words)
+        }
 
-        var whole: String { head + last }
+        func shares(with other: Readings) -> Bool {
+            parted.meets(other.parted)
+        }
     }
 
     static let languages: [String: Language] = Embedded.getYAML(Bundle.module, path: "numbers.yaml")
@@ -64,8 +63,7 @@ public struct Numerals: Sendable {
     public static var languageCodes: [String] { languages.keys.sorted() }
 
     public func reads(_ token: String, as words: String) -> Bool {
-        guard let readings = readings(of: token) else { return false }
-        return readings.said.contains(Self.plain(words))
+        readings(of: token)?.says(Self.plain(words)) == true
     }
 
     public func agree(_ written: String, _ said: String) -> Bool {
@@ -74,11 +72,11 @@ public struct Numerals: Sendable {
         if left == right { return true }
         switch (readings(of: written), readings(of: said)) {
         case let (.some(one), .some(other)):
-            return !one.parted.isDisjoint(with: other.parted)
+            return one.shares(with: other)
         case let (.some(one), .none):
-            return !Self.hasFigures(right) && one.said.contains(Self.plain(said))
+            return !Self.hasFigures(right) && one.says(Self.plain(said))
         case let (.none, .some(other)):
-            return !Self.hasFigures(left) && other.said.contains(Self.plain(written))
+            return !Self.hasFigures(left) && other.says(Self.plain(written))
         case (.none, .none):
             return false
         }
@@ -86,10 +84,9 @@ public struct Numerals: Sendable {
 
     func readings(of token: String) -> Readings? {
         guard let runs = Self.runs(of: token) else { return nil }
-        var sayings: Set<Saying> = [Saying(head: "", last: "", value: 0, words: 0)]
+        var parts: [Said] = []
         var index = 0
         while index < runs.count {
-            let options: [Saying]
             switch runs[index] {
             case let .figures(groups, marks, sign):
                 var ordinalOnly = false
@@ -100,35 +97,17 @@ public struct Numerals: Sendable {
                     ordinalOnly = true
                     index += 1
                 }
-                guard let said = number(groups, marks: marks, ordinalOnly: ordinalOnly, sign: sign),
-                    said.count <= Self.mostReadings
+                guard let said = number(groups, marks: marks, ordinalOnly: ordinalOnly, sign: sign)
                 else {
                     return nil
                 }
-                options = said
+                parts.append(said)
             case let .letters(letters):
-                options = [Saying(head: "", last: letters, value: 0, words: 1)]
+                parts.append(.word(letters, words: 1, value: 0))
             }
-            sayings = Set(
-                sayings.flatMap { before in
-                    options.map { option in
-                        Saying(
-                            head: before.whole + option.head,
-                            last: option.last,
-                            value: option.value,
-                            words: before.words + option.words
-                        )
-                    }
-                }
-            )
-            guard sayings.count <= Self.mostReadings else { return nil }
             index += 1
         }
-        guard !sayings.isEmpty else { return nil }
-        return Readings(
-            parted: Set(sayings.map(\.whole)),
-            longest: sayings.map(\.words).max() ?? 0
-        )
+        return Readings(.all(parts))
     }
 
     private func number(
@@ -136,107 +115,71 @@ public struct Numerals: Sendable {
         marks: [String],
         ordinalOnly: Bool,
         sign: String?
-    ) -> [Saying]? {
-        var cardinal = Set<Saying>()
+    ) -> Said? {
+        let found: Said?
         if marks.isEmpty {
-            cardinal.formUnion(figures(groups[0]))
+            found = figures(groups[0])
         } else {
-            if let grouped = grouped(groups, marks: marks) { cardinal.formUnion(grouped) }
-            guard let marked = marked(groups, marks: marks),
-                let groupedThenMarked = groupedThenMarked(groups, marks: marks)
-            else { return nil }
-            cardinal.formUnion(marked)
-            cardinal.formUnion(groupedThenMarked)
+            found = Self.either(
+                [
+                    grouped(groups, marks: marks),
+                    marked(groups, marks: marks),
+                    groupedThenMarked(groups, marks: marks)
+                ].compactMap(\.self)
+            )
         }
-        guard !cardinal.isEmpty, cardinal.count <= Self.mostReadings else { return nil }
-        var said: [Saying] = []
+        guard let cardinal = found else { return nil }
+        var options: [Said] = []
         if let ordinal = language.ordinal {
-            if !ordinalOnly {
-                said.append(contentsOf: cardinal)
+            if !ordinalOnly { options.append(cardinal) }
+            if ordinalOnly || ordinal.marks.contains(""), let made = self.ordinal(cardinal, ordinal)
+            {
+                options.append(made)
             }
-            if ordinalOnly || ordinal.marks.contains("") {
-                said.append(contentsOf: cardinal.flatMap { ordinals(of: $0, ordinal) })
-            }
-        } else {
-            guard !ordinalOnly else { return nil }
-            said.append(contentsOf: cardinal)
+        } else if !ordinalOnly {
+            options.append(cardinal)
         }
+        guard let said = Self.either(options) else { return nil }
         guard let sign else { return said }
         guard let forms = language.signs?[sign] else { return nil }
-        return said.flatMap { saying in
-            forms.map { form in
-                Saying(
-                    head: saying.whole,
-                    last: Self.plain(form),
-                    value: saying.value,
-                    words: saying.words + Self.count(form)
-                )
-            }
-        }
+        return .all([said, words(forms, value: 0)])
     }
 
-    private func ordinals(of saying: Saying, _ ordinal: Ordinal) -> [Saying] {
-        let stems = ordinal.stems?[saying.value].map { $0.map(Self.plain) } ?? [saying.last]
-        return stems.flatMap { stem in
-            ordinal.endings.map { ending in
-                Saying(
-                    head: saying.head,
-                    last: stem + Self.plain(ending),
-                    value: saying.value,
-                    words: saying.words
-                )
-            }
-        }
-    }
-
-    func figures(_ digits: String) -> Set<Saying> {
+    func figures(_ digits: String) -> Said? {
         let zeros = digits.prefix { $0 == "0" }.count
         let leading = min(zeros, digits.count - 1)
         let rest = String(digits.dropFirst(leading))
-        guard let value = Int(rest), value < limit else { return [] }
-        var sayings = Set(cardinal(value))
-        if language.pairs == true, (Self.hundred..<Self.yearsEnd).contains(value), rest.count >= 3 {
-            sayings.formUnion(pairs(rest))
+        guard rest.count <= String(limit).count, let value = Int(rest), value < limit,
+            let said = cardinal(value)
+        else { return nil }
+        var number = said
+        if language.pairs == true, (Self.hundred..<Self.yearsEnd).contains(value), rest.count >= 3,
+            let paired = pairs(rest)
+        {
+            number = .any([said, paired])
         }
-        guard leading > 0 else { return sayings }
-        return Set(
-            sayings.flatMap { saying in
-                zero.map { form in
-                    Saying(
-                        head: String(repeating: Self.plain(form), count: leading) + saying.head,
-                        last: saying.last,
-                        value: saying.value,
-                        words: Self.count(form) * leading + saying.words
-                    )
-                }
-            }
-        )
+        guard leading > 0 else { return number }
+        let zero = (language.numbers[0] ?? []).map {
+            Said.word(
+                String(repeating: Self.plain($0), count: leading),
+                words: Self.count($0) * leading,
+                value: 0
+            )
+        }
+        return .all([.any(zero), number])
     }
 
-    private var zero: [String] { language.numbers[0] ?? [] }
-
-    private func pairs(_ digits: String) -> [Saying] {
+    private func pairs(_ digits: String) -> Said? {
         let head = String(digits.dropLast(2))
         let tail = String(digits.suffix(2))
-        guard let first = Int(head) else { return [] }
-        let after: [Saying]
+        guard let first = Int(head).flatMap(cardinal) else { return nil }
+        let after: Said?
         if tail == "00" {
-            after = (language.scales[Self.hundred] ?? []).map {
-                Saying(head: "", last: Self.plain($0), value: Self.hundred, words: Self.count($0))
-            }
+            after = language.scales[Self.hundred].map { words($0, value: Self.hundred) }
         } else {
-            after = Array(figures(tail))
+            after = figures(tail)
         }
-        return cardinal(first).flatMap { before in
-            after.map { rest in
-                Saying(
-                    head: before.whole + rest.head,
-                    last: rest.last,
-                    value: rest.value,
-                    words: before.words + rest.words
-                )
-            }
-        }
+        return after.map { .all([first, $0]) }
     }
 
     static func plain(_ form: String) -> String {
@@ -248,10 +191,9 @@ public struct Numerals: Sendable {
     }
 
     static let pause = "|"
-    static let mostReadings = 100_000
     static let pair = 2
-    private static let hundred = 100
+    static let groupSize = 3
+    static let hundred = 100
     private static let thousand = 1000
     private static let yearsEnd = 10_000
-    static let groupSize = 3
 }

@@ -77,7 +77,7 @@ let cuts = SilenceHold.widened(spans, samples: samples, sampleRate: 16_000)
 
 ### Reading what a recogniser answered
 
-A recogniser answers in tokens, not in words: `▁be`, `aut`, `y's`. `Words.spoken` gathers them into words, timed from the token each opens with to the one it closes with. A token opening with `▁`, a space or `|` opens a word; marks at either end of a word are the model's punctuation and are left off, while marks inside it stay, because `beauty's` and `self-substantial` are words and `beautys` is not.
+A recogniser answers in tokens, not in words: `▁be`, `aut`, `y's`. `Words.spoken` gathers them into words, timed from the token each opens with to the one it closes with. A token opening with `▁`, a space or `|` opens a word; marks at either end of a word are the model's punctuation and are left off, while marks inside it stay, because `beauty's` and `self-substantial` are words and `beautys` is not. What is left off at an end is every code point that is not a letter, a combining mark or a number (Unicode `L`, `M`, `N`), so an accent stays on its letter and a joiner goes; a sign stays only beside a figure standing as a character of its own, so `$1́` is `1́`.
 
 Here rather than in each caller, because where one word ends is the model's convention. Written out by each side, one returns `beauty's` where another returns `beautys` and a third splits the word in two, and the three readings cannot be held against each other however alike they heard the sound.
 
@@ -156,7 +156,7 @@ numerals?.reads("54", as: "cincuenta y cuatro")  // true
 
 #### What a token with figures is
 
-Figures are `0` to `9`, each a character of its own: a figure carrying a combining mark (`1́`, the keycap `1️⃣`) is not one. Other digits are neither figures nor letters here, and normalise to nothing, as they always have. Characters are taken whole, as a reader sees them, in every port. Which characters are punctuation or signs follows the Unicode data of the platform a port runs on, so a character given its category after Unicode 10 may be read differently by two ports.
+Figures are `0` to `9`, each a character of its own: a figure carrying a combining mark (`1́`, the keycap `1️⃣`) is not one. Other digits are neither figures nor letters here, and normalise to nothing, as they always have. A token is cut into characters by the rule every word is compared by (see "Comparing two words"), the same in every port. Which characters are punctuation or signs follows the Unicode data of the platform a port runs on, so a character given its category after Unicode 10 may be read differently by two ports.
 
 Which characters belong to a token is the same for every language, so a tokenizer cuts the same tokens without being told one:
 
@@ -193,17 +193,15 @@ One rule for every language, giving every way of saying a number:
 
 The join after a part is the one listed for the largest key no larger than the part; with no such key, nothing is said there. A number from a thousand of the largest scale upwards has no reading.
 
-A token has no reading once its readings pass 100 000, counted as each number in it, each mark and each run is added, in that order. Counting stops there, so one token such as `222222,22€` cannot stall a check of the whole phrase; it matches only the same figures.
-
-Before any of that, figures with leading zeros say every leading zero with one and the same form of 0, and the rest by the steps above: `05` is `oh five`, `0430` is `oh four thirty`, `00` is `zero zero`, `007` is `oh oh seven` and never `zero oh seven`. The last two figures of a pair in step 4 are said this way too, so `1905` is `nineteen oh five` and not `nineteen five`.
+Before any of that, figures with leading zeros say every leading zero with one and the same form of 0, and the rest by the steps above; the last figure is never a leading zero, it is the number: `05` is `oh five`, `0430` is `oh four thirty`, `00` is `zero zero`, `007` is `oh oh seven` and never `zero oh seven`. The last two figures of a pair in step 4 are said this way too, so `1905` is `nineteen oh five` and not `nineteen five`.
 
 A mark is said in any of its forms, and the figures after it as above: `2.5` is `two point five`. Where the mark may itself go unsaid (a form of `""`), figures after it that are all zeros may go unsaid with it: `4:00` is `four`, while `3.000` is never `tres`.
 
-A group mark is a group only when exactly three figures follow it, every time: `3.000` is `tres mil`, while `1.5` is never `quince`. Where a group mark is also a mark of its own, both readings are offered. Groups may end in one mark the language lists in `marks` and not in `groups`, said as marks are: `1,000.5` is `one thousand point five`, `3.000,5` is `tres mil coma cinco`.
+A group mark is a group only when exactly three figures follow it, every time: `3.000` is `tres mil`, while `1.5` is never `quince`. Where a group mark is also a mark of its own, both readings are offered. Any number of figures may stand before the first group mark. Groups may end in one mark the language lists in `marks` and not in `groups`, said as marks are: `1,000.5` is `one thousand point five`, `3.000,5` is `tres mil coma cinco`; a second such mark leaves the token with no reading.
 
 An ordinal says the number, then puts a stem of the number its last word says in place of that word, and adds an ending: `twenty-first`, `dve hiljade šesnaeste`, `hiljadu devetstote`. A number without a stem of its own keeps its word as the stem. An ordinal mark makes the number an ordinal only: `21st` is not `twenty-one`. An ordinal mark of `""` makes every number an ordinal as well as a cardinal. That is Serbian, whose ordinal mark is a full stop (`25. мај`), and a full stop cannot be told from the end of a sentence, by a reader of the text or by the recogniser. So a Serbian reader is not held to cardinal or ordinal, nor to the case or gender of either.
 
-A sign is said after the number, in any of its forms: `$12` is `twelve dollars`, and `twelve` alone is not.
+A sign is said after the number, in any of its forms: `$12` is `twelve dollars`, and `twelve` alone is not. A sign between two numbers belongs to the one before it (`12$5` is `twelve dollars five`), and a number with a sign on each side has no reading.
 
 #### How readings are compared
 
@@ -211,9 +209,11 @@ A reading matches a run of words on the other side when the run's words, joined 
 
 Two tokens with figures match when they are equal once normalised, signs included, or, given a language, when they share a reading: `1,000` and `1000`, `4:30` and `4.30`, `3.000` and `3000`. Between two tokens a mark said as nothing still stands between the numbers either side of it, so `1.05` (`one oh five`, with the point unsaid) is not `105` (`one oh five` as a pair).
 
-A token with figures matches a run of words on the other side that, joined and normalised, equals it, with a language or without one: `COVID 19` for `COVID-19`, `catch 22` for `Catch-22`.
+A token with figures matches a run of words on the other side that, joined and normalised, equals it, with a language or without one: `COVID 19` for `COVID-19`, `catch 22` for `Catch-22`, `1 2 3 4` for `1234`. A run that mixes words and figures (`two thousand 13`) is neither this nor a reading, and does not match `2013`.
 
-The alignment asks a token with figures against runs as long as its longest reading, which may be longer than `vouched_join_span`.
+The alignment asks a token with figures against runs as long as its longest reading, or as it has characters, whichever is more, and these may be longer than `vouched_join_span`.
+
+Readings are matched, not listed. A Serbian number may be said in tens of thousands of ways, since every word of it takes its own case and gender, so the ways of saying a token are kept as the choices each word offers, and a run of words is checked against those choices as it is read. The time this takes grows with the length of the token and of the run, not with the number of readings, and no token is too long to read.
 
 Every way of saying a number is offered, because a reader who says any of them has said it. One that nobody uses (`twenty hundred` for 2000, `cien cincuenta`) costs nothing, since a reading is only ever compared with what is printed.
 
@@ -251,7 +251,7 @@ The same sharing happens inside a single match when several written words were h
 
 ### Comparing two words
 
-`normalize` keeps letters, figures, a mark standing between two figures and a sign touching a figure, lowercased. Elision marks and punctuation are exactly what a recogniser drops or invents, so comparing without them compares what was actually said. A mark between figures is said, so it stays: `2.5` is not `25`; so is a sign: `$12` is not `12`.
+A word is compared character by character, a character being a letter together with the combining marks and joiners that follow it, cut by this library's own rule rather than the platform's, so that every port cuts a word alike. `normalize` keeps letters, figures, a mark standing between two figures and a sign touching a figure, lowercased. Elision marks and punctuation are exactly what a recogniser drops or invents, so comparing without them compares what was actually said. A mark between figures is said, so it stays: `2.5` is not `25`; so is a sign: `$12` is not `12`.
 
 A word with figures in it is never merely alike another: `1983` and `1985` share three figures of four and are different years. It matches only an equal word or, given a language, the words that say it.
 

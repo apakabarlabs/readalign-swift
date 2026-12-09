@@ -38,7 +38,7 @@ struct NumberTests {
     func everyLanguageSaysEveryNumberUpToItsLimit(code: String) throws {
         let numerals = try #require(Numerals(language: code))
         for value in stride(from: 0, to: numerals.limit, by: 997) {
-            #expect(!numerals.cardinal(value).isEmpty, "\(code) \(value)")
+            #expect(numerals.cardinal(value) != nil, "\(code) \(value)")
         }
     }
 
