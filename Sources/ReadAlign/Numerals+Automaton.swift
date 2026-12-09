@@ -36,7 +36,60 @@ extension Numerals {
                     steps[reached].append((nil, joined))
                 }
                 return joined
+            case let .ordinal(said, ordinal):
+                let joined = state()
+                buildOrdinal(said, ordinal, from: start, to: joined, keepingPauses: keepingPauses)
+                return joined
             }
+        }
+
+        private mutating func buildOrdinal(
+            _ said: Said,
+            _ ordinal: Ordinal,
+            from start: Int,
+            to end: Int,
+            keepingPauses: Bool
+        ) {
+            switch said {
+            case let .word(text, _, value):
+                guard !text.isEmpty else { return }
+                for made in Self.made(text, value: value, ordinal) {
+                    steps[chain(made.unicodeScalars, from: start)].append((nil, end))
+                }
+            case .pause, .ordinal:
+                return
+            case let .any(options):
+                for option in options {
+                    buildOrdinal(
+                        option,
+                        ordinal,
+                        from: start,
+                        to: end,
+                        keepingPauses: keepingPauses
+                    )
+                }
+            case let .all(parts):
+                var reached = start
+                for (index, ending) in zip(parts.indices, Said.ending(parts)) {
+                    if ending {
+                        buildOrdinal(
+                            parts[index],
+                            ordinal,
+                            from: reached,
+                            to: end,
+                            keepingPauses: keepingPauses
+                        )
+                    }
+                    if index < parts.count - 1 {
+                        reached = build(parts[index], from: reached, keepingPauses: keepingPauses)
+                    }
+                }
+            }
+        }
+
+        private static func made(_ text: String, value: Int, _ ordinal: Ordinal) -> [String] {
+            let stems = ordinal.stems?[value].map { $0.map(Numerals.plain) } ?? [text]
+            return stems.flatMap { stem in ordinal.endings.map { stem + Numerals.plain($0) } }
         }
 
         private mutating func chain(_ scalars: String.UnicodeScalarView, from start: Int) -> Int {

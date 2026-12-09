@@ -42,6 +42,12 @@ struct NumberTests {
         }
     }
 
+    @Test func anOrdinalWithThousandsOfUnsaidGroupsReads() throws {
+        let numerals = try #require(Numerals(language: "eng"))
+        let token = "1" + String(repeating: ":00", count: 3000) + "th"
+        #expect(numerals.reads(token, as: "first"))
+    }
+
     @Test func aLanguageNotListedHasNoNumerals() {
         #expect(Numerals(language: "xxx") == nil)
     }

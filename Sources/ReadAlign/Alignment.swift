@@ -82,7 +82,8 @@ struct Alignment {
 
     func consideredSpans(forExpectedAt row: Int) -> ClosedRange<Int> {
         let longest = reading(expectedReadings, at: row)?.longest ?? 0
-        let figures = Numerals.hasFigures(expected[row]) ? expected[row].count : 0
+        let figures =
+            Numerals.hasFigures(expected[row]) ? TranscriptAligner.clusters(expected[row]).count : 0
         return Self
             .pair...max(spans(forExpectedAt: row), Rules.shared.vouchedJoinSpan, longest, figures)
     }
@@ -121,7 +122,7 @@ struct Alignment {
                 row,
                 max(
                     Rules.shared.vouchedJoinSpan,
-                    heard[column].count,
+                    TranscriptAligner.clusters(heard[column]).count,
                     reading(heardReadings, at: column)?.longest ?? 0
                 )
             )

@@ -152,7 +152,7 @@ TranscriptAligner.pair(expected: written, heard: heard, threshold: 0.6, numerals
 numerals?.reads("54", as: "cincuenta y cuatro")  // true
 ```
 
-`align` and `match` take the same argument. A language that is not in `numbers.yaml` has no `Numerals`, and its figures match only the same figures; a caller that needs every one of its languages covered asks for each and refuses the one that comes back empty.
+`align` takes the same argument. A language that is not in `numbers.yaml` has no `Numerals`, and its figures match only the same figures; a caller that needs every one of its languages covered asks for each and refuses the one that comes back empty.
 
 #### What a token with figures is
 
@@ -166,7 +166,7 @@ Which characters belong to a token is the same for every language, so a tokenize
 
 `Words.spoken`, `normalize` and readaloudkit's `WordTokenizer` all keep these, so `$12`, `12€` and `12` are three different words. A hyphen or minus before figures is not between two figures and does not stay: `-5` is the token `5`.
 
-Which of those a language says, and how, is its own. A mark it does not list in `marks` or `groups`, or a sign it does not list in `signs`, leaves the token with no reading: `24/7` and `10-14` match only the same figures. Letters in a token are cut into words at every character that is neither a letter nor a figure. A word straight after the figures that is one of its ordinal marks (`st` in `21st` and in `21st-century`) makes the number an ordinal and is not said; any other words are said as written, so `12-hour` reads `twelve hour` and `B2` reads `b two`. A sign is said after the number wherever it stands.
+Which of those a language says, and how, is its own. A mark it does not list in `marks` or `groups`, or a sign it does not list in `signs`, leaves the token with no reading: `24/7` and `10-14` match only the same figures. Letters in a token are cut into words at every character that is neither a letter nor a figure. The first word after the figures and the sign beside them, if it is one of its ordinal marks (`st` in `21st`, `21-st` and `21st-century`), makes the number an ordinal and is not said; any other words are said as written, so `12-hour` reads `twelve hour` and `B2` reads `b two`. A sign is said after the number wherever it stands.
 
 #### What a language gives
 
@@ -197,21 +197,21 @@ Before any of that, figures with leading zeros say every leading zero with one a
 
 A mark is said in any of its forms, and the figures after it as above: `2.5` is `two point five`. Where the mark may itself go unsaid (a form of `""`), figures after it that are all zeros may go unsaid with it: `4:00` is `four`, while `3.000` is never `tres`.
 
-A group mark is a group only when exactly three figures follow it, every time: `3.000` is `tres mil`, while `1.5` is never `quince`. Where a group mark is also a mark of its own, both readings are offered. Any number of figures may stand before the first group mark. Groups may end in one mark the language lists in `marks` and not in `groups`, said as marks are: `1,000.5` is `one thousand point five`, `3.000,5` is `tres mil coma cinco`; a second such mark leaves the token with no reading.
+A group mark is a group only when exactly three figures follow it, every time: `3.000` is `tres mil`, while `1.5` is never `quince`. Where a group mark is also a mark of its own, both readings are offered. Any number of figures may stand before the first group mark. Groups may end in one mark the language lists in `marks` and not in `groups`, said as marks are: `1,000.5` is `one thousand point five`, `3.000,5` is `tres mil coma cinco`; after a second such mark the groups are not read as groups, so the token is read mark by mark if the language lists every one of its marks in `marks`, and otherwise has no reading: `3.000,5,5` is `tres punto cero cero cero coma cinco coma cinco`, and `1,000.5.5` has no reading.
 
 An ordinal says the number, then puts a stem of the number its last word says in place of that word, and adds an ending: `twenty-first`, `dve hiljade šesnaeste`, `hiljadu devetstote`. A number without a stem of its own keeps its word as the stem. An ordinal mark makes the number an ordinal only: `21st` is not `twenty-one`. An ordinal mark of `""` makes every number an ordinal as well as a cardinal. That is Serbian, whose ordinal mark is a full stop (`25. мај`), and a full stop cannot be told from the end of a sentence, by a reader of the text or by the recogniser. So a Serbian reader is not held to cardinal or ordinal, nor to the case or gender of either.
 
-A sign is said after the number, in any of its forms: `$12` is `twelve dollars`, and `twelve` alone is not. A sign between two numbers belongs to the one before it (`12$5` is `twelve dollars five`), and a number with a sign on each side has no reading.
+A sign is said after the number, in any of its forms: `$12` is `twelve dollars`, and `twelve` alone is not. A sign between two numbers belongs to the one before it (`12$5` is `twelve dollars five`), and of two signs between them each belongs to the number it touches (`12$%5` is `twelve dollars five percent`), and a number with a sign on each side has no reading.
 
 #### How readings are compared
 
-A reading matches a run of words on the other side when the run's words, joined and normalised as every word is, equal the reading's words joined and normalised. Equal, not alike: `thirty-five` is close to `thirty-four` and does not read `34`.
+A reading matches a run of words on the other side when the run's words, each normalised as every word is and then joined, equal the reading's words joined and normalised. Equal, not alike: `thirty-five` is close to `thirty-four` and does not read `34`. A word that normalises to nothing, such as a lone `$`, is passed over (see "Tokens with no letters in them") and is never part of a run, so `$` `12` does not read `$12`.
 
 Two tokens with figures match when they are equal once normalised, signs included, or, given a language, when they share a reading: `1,000` and `1000`, `4:30` and `4.30`, `3.000` and `3000`. Between two tokens a mark said as nothing still stands between the numbers either side of it, so `1.05` (`one oh five`, with the point unsaid) is not `105` (`one oh five` as a pair).
 
 A token with figures matches a run of words on the other side that, joined and normalised, equals it, with a language or without one: `COVID 19` for `COVID-19`, `catch 22` for `Catch-22`, `1 2 3 4` for `1234`. A run that mixes words and figures (`two thousand 13`) is neither this nor a reading, and does not match `2013`.
 
-The alignment asks a token with figures against runs as long as its longest reading, or as it has characters, whichever is more, and these may be longer than `vouched_join_span`.
+The alignment asks a token with figures against runs as long as its longest reading, or as it has characters, cut as every word is compared (see "Comparing two words"), whichever is more, and these may be longer than `vouched_join_span`.
 
 Readings are matched, not listed. A Serbian number may be said in tens of thousands of ways, since every word of it takes its own case and gender, so the ways of saying a token are kept as the choices each word offers, and a run of words is checked against those choices as it is read. The time this takes grows with the length of the token and of the run, not with the number of readings, and no token is too long to read.
 

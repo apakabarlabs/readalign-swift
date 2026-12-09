@@ -6,6 +6,7 @@ extension Numerals {
         case pause
         case all([Said])
         case any([Said])
+        case ordinal(Said, Ordinal)
 
         static let nothing = Said.all([])
 
@@ -15,7 +16,36 @@ extension Numerals {
             case .pause: false
             case let .all(parts): parts.allSatisfy(\.canBeNothing)
             case let .any(options): options.contains(where: \.canBeNothing)
+            case .ordinal: false
             }
+        }
+
+        var ordinalLongest: Int? {
+            switch self {
+            case let .word(text, words, _): text.isEmpty ? nil : words
+            case .pause, .ordinal: nil
+            case let .any(options): options.compactMap(\.ordinalLongest).max()
+            case let .all(parts):
+                zip(parts.indices, Self.ending(parts)).reduce(into: (best: Int?.none, before: 0)) {
+                    found,
+                    entry in
+                    let part = parts[entry.0]
+                    if entry.1, let made = part.ordinalLongest {
+                        found.best = max(found.best ?? 0, found.before + made)
+                    }
+                    found.before += part.longest
+                }.best
+            }
+        }
+
+        static func ending(_ parts: [Said]) -> [Bool] {
+            var after = true
+            var found = Array(repeating: false, count: parts.count)
+            for index in parts.indices.reversed() {
+                found[index] = after
+                after = after && parts[index].canBeNothing
+            }
+            return found
         }
 
         var longest: Int {
@@ -24,6 +54,7 @@ extension Numerals {
             case .pause: 0
             case let .all(parts): parts.map(\.longest).reduce(0, +)
             case let .any(options): options.map(\.longest).max() ?? 0
+            case let .ordinal(said, _): said.ordinalLongest ?? 0
             }
         }
     }
@@ -37,30 +68,6 @@ extension Numerals {
     }
 
     func ordinal(_ said: Said, _ ordinal: Ordinal) -> Said? {
-        switch said {
-        case let .word(text, words, value):
-            guard !text.isEmpty else { return nil }
-            let stems = ordinal.stems?[value].map { $0.map(Self.plain) } ?? [text]
-            return .any(
-                stems.flatMap { stem in
-                    ordinal.endings.map { .word(stem + Self.plain($0), words: words, value: value) }
-                }
-            )
-        case .pause:
-            return nil
-        case let .any(options):
-            return Self.either(options.compactMap { self.ordinal($0, ordinal) })
-        case let .all(parts):
-            guard let last = parts.last else { return nil }
-            let before = Array(parts.dropLast())
-            var options: [Said] = []
-            if let made = self.ordinal(last, ordinal) {
-                options.append(.all(before + [made]))
-            }
-            if last.canBeNothing, let made = self.ordinal(.all(before), ordinal) {
-                options.append(made)
-            }
-            return Self.either(options)
-        }
+        said.ordinalLongest == nil ? nil : .ordinal(said, ordinal)
     }
 }
