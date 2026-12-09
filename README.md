@@ -142,9 +142,95 @@ How many heard words one written word may be spread over comes from print: `swif
 
 The other way round, a recogniser may hear every word and write several with no space between: `a nurse at` comes back `anurseat`, and a line said at speed can come back one word. Such a word joins as many written words as its letters hold, but only when the letters are exactly theirs: nothing is missing from it, so no neighbour is swallowed. A heard word that is merely close to the joined words joins at most two of them.
 
+### Numbers
+
+A recogniser writes most numbers it hears in figures, and a text prints them either way: `I am thirty-four` comes back `I am 34`, `two thousand and thirteen` comes back `2013`, and `из деведесетих` comes back `is 90.`. Given a language, a token with figures in it matches the words that say it, on either side, whether one word (`thirty-four`) or a run of them (`cincuenta y cuatro`, `dve hiljade šesnaeste`):
+
+```swift
+let numerals = Numerals(language: "spa")
+TranscriptAligner.pair(expected: written, heard: heard, threshold: 0.6, numerals: numerals)
+numerals?.reads("54", as: "cincuenta y cuatro")  // true
+```
+
+`align` and `match` take the same argument. A language that is not in `numbers.yaml` has no `Numerals`, and its figures match only the same figures; a caller that needs every one of its languages covered asks for each and refuses the one that comes back empty.
+
+#### What a token with figures is
+
+Figures are `0` to `9`. Other digits are neither figures nor letters here, and normalise to nothing, as they always have.
+
+Which characters belong to a token is the same for every language, so a tokenizer cuts the same tokens without being told one:
+
+- figures are word characters wherever they stand, beside letters or a hyphen as any letter would be: `21st`, `12-hour`, `B2`, `COVID-19`;
+- one punctuation character (Unicode general category `P`, any of its kinds, other than `%` and `‰`) between two figures stays inside the token: `4.30`, `3.000`, `9,8`, `24/7`, `1'000`;
+- a currency sign (Unicode `Sc`), `%` or `‰` touching figures stays inside the token: `$12`, `500€`, `10%`.
+
+`Words.spoken` and readaloudkit's `WordTokenizer` both keep these.
+
+Which of those a language says, and how, is its own. A mark it does not list in `marks` or `groups`, or a sign it does not list in `signs`, leaves the token with no reading: `24/7` and `10-14` match only the same figures. Letters straight after the figures that are one of its ordinal marks (`st` in `21st`) make the number an ordinal and are not said; any other letters are said as written, so `12-hour` reads `twelve-hour` and `B2` reads `b two`. A sign is said after the number wherever it stands.
+
+#### What a language gives
+
+| key | what it holds | example |
+|---|---|---|
+| `numbers` | every number said in a word of its own, with each way of saying it | `21: [veintiuno, veintiún, veintiuna]` |
+| `scales` | each number counted in front of it, with each way of saying it | `1000: [thousand]`: `two thousand` |
+| `one` | what a count of one before a scale may be said as, besides the number one | `["", a]`: `thousand`, `a thousand`, `one thousand` |
+| `joins` | what may be said after a part at least this large, before the rest | `10: [y]`: `treinta y uno` |
+| `pairs` | that three or four figures may be said as two numbers; needs a scale of 100 | `nineteen ninety-nine`, `four thirty` |
+| `marks` | each way a mark between figures is said | `",": [zarez]`: `9,8` is `devet zarez osam` |
+| `groups` | the marks that group thousands | `3.000` is `tres mil` |
+| `ordinal` | `stems`: by number, what its word becomes before an ordinal ending, where that is not the word itself; `endings`; `marks`: what is written after the figures of an ordinal, `""` for nothing | `1: [fir]`, `st`: `first` |
+| `signs` | each way a sign is said | `"$": [dollars, dollar]` |
+
+#### How a number is said
+
+One rule for every language, giving every way of saying a number:
+
+1. A number listed in `numbers` is said in any of its forms, and in no other way.
+2. Otherwise, if it reaches a scale, take the largest scale it reaches. Say the count of that scale, then the scale, then, if anything is left, a join and the rest. A count of one is said as any form of one or of `one`. `2013` is `two thousand and thirteen`, `1996` is `mil novecientos noventa y seis`.
+3. Otherwise, take the largest number listed below it. Say that, a join, and the rest: `34` is `thirty four`.
+4. Where a language has `pairs`, a number of three or four figures may also be said as the figures before the last two, then the last two. The last two are said as the scale of 100 when they are both zero, and otherwise as a number: `nineteen hundred`, `nineteen oh five`, `twenty eleven`.
+
+The join after a part is the one listed for the largest key no larger than the part; with no such key, nothing is said there. A number from a thousand of the largest scale upwards has no reading.
+
+Before any of that, figures with leading zeros say each leading zero as a form of 0 and the rest by the steps above: `05` is `oh five`, `0430` is `oh four thirty`, `00` is `zero zero`. The last two figures of a pair in step 4 are said this way too, so `1905` is `nineteen oh five` and not `nineteen five`.
+
+A mark is said in any of its forms, and the figures after it as above: `2.5` is `two point five`. Where the mark may itself go unsaid (a form of `""`), figures after it that are all zeros may go unsaid with it: `4:00` is `four`, while `3.000` is never `tres`.
+
+A group mark is a group only when exactly three figures follow it, every time: `3.000` is `tres mil`, while `1.5` is never `quince`. Where a group mark is also a mark of its own, both readings are offered.
+
+An ordinal says the number, then puts a stem of the number its last word says in place of that word, and adds an ending: `twenty-first`, `dve hiljade šesnaeste`, `hiljadu devetstote`. A number without a stem of its own keeps its word as the stem. An ordinal mark makes the number an ordinal only: `21st` is not `twenty-one`. An ordinal mark of `""` makes every number an ordinal as well as a cardinal. That is Serbian, whose ordinal mark is a full stop (`25. мај`), and a full stop cannot be told from the end of a sentence, by a reader of the text or by the recogniser. So a Serbian reader is not held to cardinal or ordinal, nor to the case or gender of either.
+
+A sign is said after the number, in any of its forms: `$12` is `twelve dollars`, and `twelve` alone is not.
+
+#### How readings are compared
+
+A reading matches a run of words on the other side when the run's words, joined and normalised as every word is, equal the reading's words joined and normalised. Equal, not alike: `thirty-five` is close to `thirty-four` and does not read `34`.
+
+Two tokens with figures match when they are equal or, given a language, when they share a reading: `1,000` and `1000`, `4:30` and `4.30`, `3.000` and `3000`. Between two tokens a mark said as nothing still stands between the numbers either side of it, so `1.05` (`one oh five`, with the point unsaid) is not `105` (`one oh five` as a pair).
+
+The alignment asks a token with figures against runs as long as its longest reading, which may be longer than `vouched_join_span`.
+
+Every way of saying a number is offered, because a reader who says any of them has said it. One that nobody uses (`twenty hundred` for 2000, `cien cincuenta`) costs nothing, since a reading is only ever compared with what is printed.
+
+#### Not covered
+
+These match only the same figures, or nothing:
+
+- Roman numerals (`XIX`);
+- letters said by name (`B2` for `be dos`);
+- approximate numbers (`педесетак` for `50`);
+- units written short (`kg`);
+- decades written with letters (`1990s`, `70s`);
+- Spanish ordinals (`1.º`);
+- ranges and fractions (`10-14`, `24/7`);
+- a sign a recogniser writes besides saying its word (`$45 Australian dollars`).
+
+An unmatched printed token with figures is weighed as one word when time is shared out, however long its reading.
+
 ### Tokens with no letters in them
 
-A numeral, a stray mark, or a token a recogniser emitted for a noise normalises to nothing. Joining onto one is free — it adds nothing to the joined string, so it cannot lower the likeness — and a free join hands that token's whole stretch of the recording to the word beside it. `From 1999 fairest` would give `From` everything up to `fairest`.
+A stray mark, or a token a recogniser emitted for a noise normalises to nothing. Joining onto one is free — it adds nothing to the joined string, so it cannot lower the likeness — and a free join hands that token's whole stretch of the recording to the word beside it. `From ♪ fairest` would give `From` everything up to `fairest`.
 
 Nothing is being joined there in any case: a join moves a boundary between two words, and that side has no word. Such a token is passed over instead, which is what the skip is for.
 
@@ -160,17 +246,21 @@ The same sharing happens inside a single match when several written words were h
 
 ### Comparing two words
 
-`normalize` keeps letters only, lowercased. Elision marks and punctuation are exactly what a recogniser drops or invents, so comparing without them compares what was actually said.
+`normalize` keeps letters, figures, and a mark standing between two figures, lowercased. Elision marks and punctuation are exactly what a recogniser drops or invents, so comparing without them compares what was actually said. A mark between figures is said, so it stays: `2.5` is not `25`.
+
+A word with figures in it is never merely alike another: `1983` and `1985` share three figures of four and are different years. It matches only an equal word or, given a language, the words that say it.
 
 `similarity` is edit distance over the longer length: `1` for identical, `0` for nothing in common.
 
 ## What is shared with the other ports
 
-Two things live as data rather than as code, so that a port in another language reads them instead of holding its own copy.
+Three things live as data rather than as code, so that a port in another language reads them instead of holding its own copy.
 
 `Sources/ReadAlign/Resources/rules.yaml` holds every number the alignment is tuned to: the two bars, the price of a gap and of a bad pair, the shortest span a word can be found at, the letters the English weighting counts as vowels, the letters that carry their mark through the letter itself, the marks that join one consonant to the next, the six that decide how a word is held through the silence after it and widened into the silence around it, and the four that decide where a recording is cut into pieces. Changing one of them changes every port, rather than leaving them quietly apart.
 
 Where a word is cut into letters is in there too, and it has to be. Every platform answers that question, and they answer it differently and at different vintages: one cuts a zero-width joiner away from the word it joins, another breaks a joined pair of consonants in two, and a third answers whatever the phone's operating system happens to know. A library whose whole claim is that three ports read one word cannot leave that to the platform, so the cutting is done here, by rules written down, and pinned letter by letter in the cases.
+
+`Sources/ReadAlign/Resources/numbers.yaml` holds how each language says a number, described under [Numbers](#numbers); the one rule that spells a number from it is code, the same in every port.
 
 One thing is still the platform's: which general category a character belongs to. The three runtimes carry that table at different Unicode vintages, so a character added to Unicode more recently than the oldest of them may be read as a letter by two ports and not by the third. Across the whole Basic Multilingual Plane that is 137 characters of 50412, all of them recent additions; it is a known edge rather than a disagreement about how words are read.
 

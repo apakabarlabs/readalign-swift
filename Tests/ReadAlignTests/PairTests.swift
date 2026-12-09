@@ -26,12 +26,13 @@ struct PairCase: Codable, CustomTestStringConvertible {
     let expected: [String]
     let heard: [String]
     let threshold: Double
+    let language: String?
     let equivalent: [EquivalentEntry]?
     let want: [Pairing]?
     let wantAbsent: [Pairing]?
 
     enum CodingKeys: String, CodingKey {
-        case name, why, expected, heard, threshold, equivalent, want
+        case name, why, expected, heard, threshold, language, equivalent, want
         case wantAbsent = "want_absent"
     }
 
@@ -75,7 +76,8 @@ struct PairTests {
             expected: pairCase.expected,
             heard: pairCase.heard,
             threshold: pairCase.threshold,
-            equivalent: pairCase.patch
+            equivalent: pairCase.patch,
+            numerals: pairCase.language.map { Numerals(language: $0)! }
         )
 
         for wanted in pairCase.want ?? [] {

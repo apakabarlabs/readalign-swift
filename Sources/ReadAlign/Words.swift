@@ -46,8 +46,18 @@ public enum Words {
     }
 
     private static func trimmed(_ word: RecognizedWord) -> RecognizedWord? {
-        let text = word.text.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
-        guard !text.isEmpty else { return nil }
-        return RecognizedWord(text: text, start: word.start, end: word.end)
+        let characters = Array(word.text)
+        func stays(_ index: Int, beside neighbour: Int) -> Bool {
+            let character = characters[index]
+            if character.unicodeScalars.allSatisfy(CharacterSet.alphanumerics.contains) { return true }
+            return Numerals.isSign(character) && characters.indices.contains(neighbour)
+                && Numerals.isFigure(characters[neighbour])
+        }
+        var start = 0
+        var end = characters.count
+        while start < end, !stays(start, beside: start + 1) { start += 1 }
+        while end > start, !stays(end - 1, beside: end - 2) { end -= 1 }
+        guard start < end else { return nil }
+        return RecognizedWord(text: String(characters[start..<end]), start: word.start, end: word.end)
     }
 }

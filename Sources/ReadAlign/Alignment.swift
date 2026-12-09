@@ -6,6 +6,8 @@ struct Alignment {
     let threshold: Double
     let equivalent: ((String, String, String?) -> Bool)?
     let printedParts: [Int]
+    var expectedReadings: [Numerals.Readings?] = []
+    var heardReadings: [Numerals.Readings?] = []
 
     let gapPenalty = Rules.shared.gapPenalty
     let mismatchPenalty = Rules.shared.mismatchPenalty
@@ -13,18 +15,49 @@ struct Alignment {
     var joinThreshold: Double { max(threshold, Rules.shared.joinFloor) }
 
     func joinable(_ words: ArraySlice<String>) -> Bool {
-        words.allSatisfy { !$0.isEmpty }
+        words.allSatisfy { !$0.isEmpty && !Numerals.hasFigures($0) }
+    }
+
+    func reading(_ readings: [Numerals.Readings?], at index: Int) -> Numerals.Readings? {
+        readings.indices.contains(index) ? readings[index] : nil
     }
 
     func straight(_ row: Int, _ column: Int) -> Double {
         if equivalent?(expected[row], heard[column], row > 0 ? expected[row - 1] : nil) == true {
             return 1
         }
+        if Numerals.hasFigures(expected[row]) || Numerals.hasFigures(heard[column]) {
+            return sameNumber(row, column) ? 1 : mismatchPenalty
+        }
         return worth(TranscriptAligner.similarity(expected[row], heard[column]), against: threshold)
+    }
+
+    func sameNumber(_ row: Int, _ column: Int) -> Bool {
+        if expected[row] == heard[column] { return true }
+        switch (reading(expectedReadings, at: row), reading(heardReadings, at: column)) {
+        case let (.some(written), .some(said)):
+            return !written.parted.isDisjoint(with: said.parted)
+        case let (.some(written), .none):
+            return !Numerals.hasFigures(heard[column])
+                && written.said.contains(TranscriptAligner.fold(heard[column]))
+        case let (.none, .some(said)):
+            return !Numerals.hasFigures(expected[row])
+                && said.said.contains(TranscriptAligner.fold(expected[row]))
+        case (.none, .none):
+            return false
+        }
+    }
+
+    func said(_ parts: ArraySlice<String>, as readings: Numerals.Readings) -> Bool {
+        joinable(parts) && readings.said.contains(TranscriptAligner.fold(parts.joined()))
     }
 
     func joinedHeard(_ row: Int, _ column: Int, span: Int) -> Double {
         let parts = heard[(column - span + 1)...column]
+        if let readings = reading(expectedReadings, at: row) {
+            return said(parts, as: readings) ? 1 : -.infinity
+        }
+        guard !Numerals.hasFigures(expected[row]) else { return -.infinity }
         guard joinable(parts), !expected[row].isEmpty else { return mismatchPenalty }
         let joined = parts.joined()
         if equivalent?(expected[row], joined, row > 0 ? expected[row - 1] : nil) == true {
@@ -39,11 +72,16 @@ struct Alignment {
     }
 
     func consideredSpans(forExpectedAt row: Int) -> ClosedRange<Int> {
-        Self.pair...max(spans(forExpectedAt: row), Rules.shared.vouchedJoinSpan)
+        let longest = reading(expectedReadings, at: row)?.longest ?? 0
+        return Self.pair...max(spans(forExpectedAt: row), Rules.shared.vouchedJoinSpan, longest)
     }
 
     func joinedExpected(_ row: Int, _ column: Int, span: Int) -> Double {
         let parts = expected[(row - span + 1)...row]
+        if let readings = reading(heardReadings, at: column) {
+            return said(parts, as: readings) ? 1 : -.infinity
+        }
+        guard !Numerals.hasFigures(heard[column]) else { return -.infinity }
         guard span <= Rules.shared.vouchedJoinSpan else {
             return spelledOut(parts, as: heard[column]) ? 1 : -.infinity
         }
@@ -66,7 +104,14 @@ struct Alignment {
     }
 
     func joinedExpectedSpans(endingAt row: Int, heardAt column: Int) -> ClosedRange<Int> {
-        Self.pair...min(row, max(Rules.shared.vouchedJoinSpan, heard[column].count))
+        Self.pair...min(
+            row,
+            max(
+                Rules.shared.vouchedJoinSpan,
+                heard[column].count,
+                reading(heardReadings, at: column)?.longest ?? 0
+            )
+        )
     }
 
     func joinedPair(_ row: Int, _ column: Int) -> Double {
