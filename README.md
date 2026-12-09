@@ -156,7 +156,7 @@ numerals?.reads("54", as: "cincuenta y cuatro")  // true
 
 #### What a token with figures is
 
-Figures are `0` to `9`. Other digits are neither figures nor letters here, and normalise to nothing, as they always have.
+Figures are `0` to `9`, each a character of its own: a figure carrying a combining mark (`1́`, the keycap `1️⃣`) is not one. Other digits are neither figures nor letters here, and normalise to nothing, as they always have. Characters are taken whole, as a reader sees them, in every port. Which characters are punctuation or signs follows the Unicode data of the platform a port runs on, so a character given its category after Unicode 10 may be read differently by two ports.
 
 Which characters belong to a token is the same for every language, so a tokenizer cuts the same tokens without being told one:
 
@@ -164,9 +164,9 @@ Which characters belong to a token is the same for every language, so a tokenize
 - one punctuation character (Unicode general category `P`, any of its kinds, other than `%` and `‰`) between two figures stays inside the token: `4.30`, `3.000`, `9,8`, `24/7`, `1'000`;
 - a currency sign (Unicode `Sc`), `%` or `‰` touching figures stays inside the token: `$12`, `500€`, `10%`.
 
-`Words.spoken` and readaloudkit's `WordTokenizer` both keep these.
+`Words.spoken`, `normalize` and readaloudkit's `WordTokenizer` all keep these, so `$12`, `12€` and `12` are three different words. A hyphen or minus before figures is not between two figures and does not stay: `-5` is the token `5`.
 
-Which of those a language says, and how, is its own. A mark it does not list in `marks` or `groups`, or a sign it does not list in `signs`, leaves the token with no reading: `24/7` and `10-14` match only the same figures. Letters straight after the figures that are one of its ordinal marks (`st` in `21st`) make the number an ordinal and are not said; any other letters are said as written, so `12-hour` reads `twelve-hour` and `B2` reads `b two`. A sign is said after the number wherever it stands.
+Which of those a language says, and how, is its own. A mark it does not list in `marks` or `groups`, or a sign it does not list in `signs`, leaves the token with no reading: `24/7` and `10-14` match only the same figures. Letters in a token are cut into words at every character that is neither a letter nor a figure. A word straight after the figures that is one of its ordinal marks (`st` in `21st` and in `21st-century`) makes the number an ordinal and is not said; any other words are said as written, so `12-hour` reads `twelve hour` and `B2` reads `b two`. A sign is said after the number wherever it stands.
 
 #### What a language gives
 
@@ -193,11 +193,13 @@ One rule for every language, giving every way of saying a number:
 
 The join after a part is the one listed for the largest key no larger than the part; with no such key, nothing is said there. A number from a thousand of the largest scale upwards has no reading.
 
-Before any of that, figures with leading zeros say each leading zero as a form of 0 and the rest by the steps above: `05` is `oh five`, `0430` is `oh four thirty`, `00` is `zero zero`. The last two figures of a pair in step 4 are said this way too, so `1905` is `nineteen oh five` and not `nineteen five`.
+A token has no reading once its readings pass 100 000, counted as each number in it, each mark and each run is added, in that order. Counting stops there, so one token such as `222222,22€` cannot stall a check of the whole phrase; it matches only the same figures.
+
+Before any of that, figures with leading zeros say every leading zero with one and the same form of 0, and the rest by the steps above: `05` is `oh five`, `0430` is `oh four thirty`, `00` is `zero zero`, `007` is `oh oh seven` and never `zero oh seven`. The last two figures of a pair in step 4 are said this way too, so `1905` is `nineteen oh five` and not `nineteen five`.
 
 A mark is said in any of its forms, and the figures after it as above: `2.5` is `two point five`. Where the mark may itself go unsaid (a form of `""`), figures after it that are all zeros may go unsaid with it: `4:00` is `four`, while `3.000` is never `tres`.
 
-A group mark is a group only when exactly three figures follow it, every time: `3.000` is `tres mil`, while `1.5` is never `quince`. Where a group mark is also a mark of its own, both readings are offered.
+A group mark is a group only when exactly three figures follow it, every time: `3.000` is `tres mil`, while `1.5` is never `quince`. Where a group mark is also a mark of its own, both readings are offered. Groups may end in one mark the language lists in `marks` and not in `groups`, said as marks are: `1,000.5` is `one thousand point five`, `3.000,5` is `tres mil coma cinco`.
 
 An ordinal says the number, then puts a stem of the number its last word says in place of that word, and adds an ending: `twenty-first`, `dve hiljade šesnaeste`, `hiljadu devetstote`. A number without a stem of its own keeps its word as the stem. An ordinal mark makes the number an ordinal only: `21st` is not `twenty-one`. An ordinal mark of `""` makes every number an ordinal as well as a cardinal. That is Serbian, whose ordinal mark is a full stop (`25. мај`), and a full stop cannot be told from the end of a sentence, by a reader of the text or by the recogniser. So a Serbian reader is not held to cardinal or ordinal, nor to the case or gender of either.
 
@@ -207,7 +209,9 @@ A sign is said after the number, in any of its forms: `$12` is `twelve dollars`,
 
 A reading matches a run of words on the other side when the run's words, joined and normalised as every word is, equal the reading's words joined and normalised. Equal, not alike: `thirty-five` is close to `thirty-four` and does not read `34`.
 
-Two tokens with figures match when they are equal or, given a language, when they share a reading: `1,000` and `1000`, `4:30` and `4.30`, `3.000` and `3000`. Between two tokens a mark said as nothing still stands between the numbers either side of it, so `1.05` (`one oh five`, with the point unsaid) is not `105` (`one oh five` as a pair).
+Two tokens with figures match when they are equal once normalised, signs included, or, given a language, when they share a reading: `1,000` and `1000`, `4:30` and `4.30`, `3.000` and `3000`. Between two tokens a mark said as nothing still stands between the numbers either side of it, so `1.05` (`one oh five`, with the point unsaid) is not `105` (`one oh five` as a pair).
+
+A token with figures matches a run of words on the other side that, joined and normalised, equals it, with a language or without one: `COVID 19` for `COVID-19`, `catch 22` for `Catch-22`.
 
 The alignment asks a token with figures against runs as long as its longest reading, which may be longer than `vouched_join_span`.
 
@@ -224,7 +228,8 @@ These match only the same figures, or nothing:
 - decades written with letters (`1990s`, `70s`);
 - Spanish ordinals (`1.º`);
 - ranges and fractions (`10-14`, `24/7`);
-- a sign a recogniser writes besides saying its word (`$45 Australian dollars`).
+- a sign a recogniser writes besides saying its word (`$45 Australian dollars`);
+- a minus (`-5` is `5`).
 
 An unmatched printed token with figures is weighed as one word when time is shared out, however long its reading.
 
@@ -246,7 +251,7 @@ The same sharing happens inside a single match when several written words were h
 
 ### Comparing two words
 
-`normalize` keeps letters, figures, and a mark standing between two figures, lowercased. Elision marks and punctuation are exactly what a recogniser drops or invents, so comparing without them compares what was actually said. A mark between figures is said, so it stays: `2.5` is not `25`.
+`normalize` keeps letters, figures, a mark standing between two figures and a sign touching a figure, lowercased. Elision marks and punctuation are exactly what a recogniser drops or invents, so comparing without them compares what was actually said. A mark between figures is said, so it stays: `2.5` is not `25`; so is a sign: `$12` is not `12`.
 
 A word with figures in it is never merely alike another: `1983` and `1985` share three figures of four and are different years. It matches only an equal word or, given a language, the words that say it.
 

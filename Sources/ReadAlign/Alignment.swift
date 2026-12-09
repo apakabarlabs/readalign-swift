@@ -48,12 +48,21 @@ struct Alignment {
         }
     }
 
+    func written(_ parts: ArraySlice<String>, together token: String) -> Bool {
+        guard Numerals.hasFigures(token) || parts.contains(where: Numerals.hasFigures) else {
+            return false
+        }
+        return !token.isEmpty && parts.allSatisfy { !$0.isEmpty }
+            && TranscriptAligner.fold(parts.joined()) == TranscriptAligner.fold(token)
+    }
+
     func said(_ parts: ArraySlice<String>, as readings: Numerals.Readings) -> Bool {
         joinable(parts) && readings.said.contains(TranscriptAligner.fold(parts.joined()))
     }
 
     func joinedHeard(_ row: Int, _ column: Int, span: Int) -> Double {
         let parts = heard[(column - span + 1)...column]
+        if written(parts, together: expected[row]) { return 1 }
         if let readings = reading(expectedReadings, at: row) {
             return said(parts, as: readings) ? 1 : -.infinity
         }
@@ -78,6 +87,7 @@ struct Alignment {
 
     func joinedExpected(_ row: Int, _ column: Int, span: Int) -> Double {
         let parts = expected[(row - span + 1)...row]
+        if written(parts, together: heard[column]) { return 1 }
         if let readings = reading(heardReadings, at: column) {
             return said(parts, as: readings) ? 1 : -.infinity
         }
@@ -104,14 +114,15 @@ struct Alignment {
     }
 
     func joinedExpectedSpans(endingAt row: Int, heardAt column: Int) -> ClosedRange<Int> {
-        Self.pair...min(
-            row,
-            max(
-                Rules.shared.vouchedJoinSpan,
-                heard[column].count,
-                reading(heardReadings, at: column)?.longest ?? 0
+        Self
+            .pair...min(
+                row,
+                max(
+                    Rules.shared.vouchedJoinSpan,
+                    heard[column].count,
+                    reading(heardReadings, at: column)?.longest ?? 0
+                )
             )
-        )
     }
 
     func joinedPair(_ row: Int, _ column: Int) -> Double {

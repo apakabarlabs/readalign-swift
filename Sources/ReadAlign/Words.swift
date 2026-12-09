@@ -46,18 +46,21 @@ public enum Words {
     }
 
     private static func trimmed(_ word: RecognizedWord) -> RecognizedWord? {
-        let characters = Array(word.text)
+        let scalars = Array(word.text.unicodeScalars)
+        func isFigure(_ index: Int) -> Bool {
+            scalars.indices.contains(index) && Numerals.isFigure(Character(scalars[index]))
+        }
         func stays(_ index: Int, beside neighbour: Int) -> Bool {
-            let character = characters[index]
-            if character.unicodeScalars.allSatisfy(CharacterSet.alphanumerics.contains) { return true }
-            return Numerals.isSign(character) && characters.indices.contains(neighbour)
-                && Numerals.isFigure(characters[neighbour])
+            if CharacterSet.alphanumerics.contains(scalars[index]) { return true }
+            return Numerals.isSign(Character(scalars[index])) && isFigure(neighbour)
         }
         var start = 0
-        var end = characters.count
+        var end = scalars.count
         while start < end, !stays(start, beside: start + 1) { start += 1 }
         while end > start, !stays(end - 1, beside: end - 2) { end -= 1 }
         guard start < end else { return nil }
-        return RecognizedWord(text: String(characters[start..<end]), start: word.start, end: word.end)
+        var text = String.UnicodeScalarView()
+        text.append(contentsOf: scalars[start..<end])
+        return RecognizedWord(text: String(text), start: word.start, end: word.end)
     }
 }

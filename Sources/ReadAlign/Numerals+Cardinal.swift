@@ -3,7 +3,9 @@ import Foundation
 extension Numerals {
     func cardinal(_ value: Int) -> [Saying] {
         if let forms = language.numbers[value] {
-            return forms.map { Saying(head: "", last: Self.plain($0), value: value, words: Self.count($0)) }
+            return forms.map {
+                Saying(head: "", last: Self.plain($0), value: value, words: Self.count($0))
+            }
         }
         if let scale = language.scales.keys.filter({ $0 <= value }).max() {
             let count = value / scale
@@ -31,7 +33,8 @@ extension Numerals {
 
     func joined(_ before: [Saying], part: Int, rest: Int) -> [Saying] {
         guard rest > 0 else { return before }
-        let joins = language.joins.keys.filter { $0 <= part }.max().flatMap { language.joins[$0] } ?? [""]
+        let joins =
+            language.joins.keys.filter { $0 <= part }.max().flatMap { language.joins[$0] } ?? [""]
         let after = cardinal(rest)
         return before.flatMap { saying in
             joins.flatMap { join in

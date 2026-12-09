@@ -100,23 +100,28 @@ public struct Numerals: Sendable {
                     ordinalOnly = true
                     index += 1
                 }
-                guard let said = number(groups, marks: marks, ordinalOnly: ordinalOnly, sign: sign) else {
+                guard let said = number(groups, marks: marks, ordinalOnly: ordinalOnly, sign: sign),
+                    said.count <= Self.mostReadings
+                else {
                     return nil
                 }
                 options = said
             case let .letters(letters):
                 options = [Saying(head: "", last: letters, value: 0, words: 1)]
             }
-            sayings = Set(sayings.flatMap { before in
-                options.map { option in
-                    Saying(
-                        head: before.whole + option.head,
-                        last: option.last,
-                        value: option.value,
-                        words: before.words + option.words
-                    )
+            sayings = Set(
+                sayings.flatMap { before in
+                    options.map { option in
+                        Saying(
+                            head: before.whole + option.head,
+                            last: option.last,
+                            value: option.value,
+                            words: before.words + option.words
+                        )
+                    }
                 }
-            })
+            )
+            guard sayings.count <= Self.mostReadings else { return nil }
             index += 1
         }
         guard !sayings.isEmpty else { return nil }
@@ -126,15 +131,24 @@ public struct Numerals: Sendable {
         )
     }
 
-    private func number(_ groups: [String], marks: [String], ordinalOnly: Bool, sign: String?) -> [Saying]? {
+    private func number(
+        _ groups: [String],
+        marks: [String],
+        ordinalOnly: Bool,
+        sign: String?
+    ) -> [Saying]? {
         var cardinal = Set<Saying>()
         if marks.isEmpty {
             cardinal.formUnion(figures(groups[0]))
         } else {
             if let grouped = grouped(groups, marks: marks) { cardinal.formUnion(grouped) }
-            if let marked = marked(groups, marks: marks) { cardinal.formUnion(marked) }
+            guard let marked = marked(groups, marks: marks),
+                let groupedThenMarked = groupedThenMarked(groups, marks: marks)
+            else { return nil }
+            cardinal.formUnion(marked)
+            cardinal.formUnion(groupedThenMarked)
         }
-        guard !cardinal.isEmpty else { return nil }
+        guard !cardinal.isEmpty, cardinal.count <= Self.mostReadings else { return nil }
         var said: [Saying] = []
         if let ordinal = language.ordinal {
             if !ordinalOnly {
@@ -165,49 +179,17 @@ public struct Numerals: Sendable {
         let stems = ordinal.stems?[saying.value].map { $0.map(Self.plain) } ?? [saying.last]
         return stems.flatMap { stem in
             ordinal.endings.map { ending in
-                Saying(head: saying.head, last: stem + Self.plain(ending), value: saying.value, words: saying.words)
+                Saying(
+                    head: saying.head,
+                    last: stem + Self.plain(ending),
+                    value: saying.value,
+                    words: saying.words
+                )
             }
         }
     }
 
-    private func grouped(_ groups: [String], marks: [String]) -> Set<Saying>? {
-        guard let listed = language.groups,
-            marks.allSatisfy(listed.contains),
-            groups.dropFirst().allSatisfy({ $0.count == Self.groupSize })
-        else { return nil }
-        return figures(groups.joined())
-    }
-
-    private func marked(_ groups: [String], marks: [String]) -> Set<Saying>? {
-        guard let listed = language.marks, marks.allSatisfy({ listed[$0] != nil }) else { return nil }
-        var sayings = figures(groups[0])
-        for (mark, group) in zip(marks, groups.dropFirst()) {
-            let forms = listed[mark] ?? []
-            let after = figures(group)
-            var next = Set<Saying>()
-            for saying in sayings {
-                for form in forms {
-                    for rest in after {
-                        next.insert(
-                            Saying(
-                                head: saying.whole + (form.isEmpty ? Self.pause : Self.plain(form)) + rest.head,
-                                last: rest.last,
-                                value: rest.value,
-                                words: saying.words + Self.count(form) + rest.words
-                            )
-                        )
-                    }
-                }
-                if forms.contains(""), group.allSatisfy({ $0 == "0" }) {
-                    next.insert(saying)
-                }
-            }
-            sayings = next
-        }
-        return sayings
-    }
-
-    private func figures(_ digits: String) -> Set<Saying> {
+    func figures(_ digits: String) -> Set<Saying> {
         let zeros = digits.prefix { $0 == "0" }.count
         let leading = min(zeros, digits.count - 1)
         let rest = String(digits.dropFirst(leading))
@@ -216,19 +198,19 @@ public struct Numerals: Sendable {
         if language.pairs == true, (Self.hundred..<Self.yearsEnd).contains(value), rest.count >= 3 {
             sayings.formUnion(pairs(rest))
         }
-        for _ in 0..<leading {
-            sayings = Set(sayings.flatMap { saying in
+        guard leading > 0 else { return sayings }
+        return Set(
+            sayings.flatMap { saying in
                 zero.map { form in
                     Saying(
-                        head: Self.plain(form) + saying.head,
+                        head: String(repeating: Self.plain(form), count: leading) + saying.head,
                         last: saying.last,
                         value: saying.value,
-                        words: Self.count(form) + saying.words
+                        words: Self.count(form) * leading + saying.words
                     )
                 }
-            })
-        }
-        return sayings
+            }
+        )
     }
 
     private var zero: [String] { language.numbers[0] ?? [] }
@@ -266,8 +248,10 @@ public struct Numerals: Sendable {
     }
 
     static let pause = "|"
+    static let mostReadings = 100_000
+    static let pair = 2
     private static let hundred = 100
     private static let thousand = 1000
     private static let yearsEnd = 10_000
-    private static let groupSize = 3
+    static let groupSize = 3
 }

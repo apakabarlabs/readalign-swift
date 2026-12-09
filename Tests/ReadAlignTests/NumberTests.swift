@@ -9,7 +9,9 @@ struct NumberCase: Codable, CustomTestStringConvertible {
     let words: String
     let reads: Bool
 
-    var testDescription: String { "\(language) \(figures) \(reads ? "reads" : "does not read") \(words)" }
+    var testDescription: String {
+        "\(language) \(figures) \(reads ? "reads" : "does not read") \(words)"
+    }
 }
 
 struct NumberSection: Codable {

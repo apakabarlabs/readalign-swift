@@ -37,17 +37,22 @@ extension Numerals {
             if isSign(character), index + 1 < characters.count, isFigure(characters[index + 1]) {
                 closeLetters()
                 pendingSign = String(character)
+            } else if plain(String(character)).isEmpty {
+                closeLetters()
             } else {
                 letters.append(character)
             }
             index += 1
         }
         closeLetters()
-        guard runs.contains(where: { if case .figures = $0 { true } else { false } }) else { return nil }
+        guard runs.contains(where: { if case .figures = $0 { true } else { false } }) else {
+            return nil
+        }
         return runs
     }
 
-    static func isFigure(_ character: Character) -> Bool {
+    /// Whether this is one of the figures `0` to `9`, the only digits a number is read from.
+    public static func isFigure(_ character: Character) -> Bool {
         character.isASCII && character.isNumber
     }
 
@@ -55,27 +60,36 @@ extension Numerals {
         word.contains(where: isFigure)
     }
 
-    static func isSign(_ character: Character) -> Bool {
+    /// Whether this is a sign that stays in a token beside figures: a currency sign, `%` or `‰`.
+    public static func isSign(_ character: Character) -> Bool {
         character.unicodeScalars.count == 1
             && (character.unicodeScalars.first?.properties.generalCategory == .currencySymbol
                 || percentSigns.contains(character))
     }
 
-    static func isPunctuation(_ character: Character) -> Bool {
-        guard character.unicodeScalars.count == 1, let scalar = character.unicodeScalars.first else {
+    /// Whether this is a mark that stays in a token between two figures, as in `4.30`.
+    public static func isPunctuation(_ character: Character) -> Bool {
+        guard character.unicodeScalars.count == 1, let scalar = character.unicodeScalars.first
+        else {
             return false
         }
-        return punctuation.contains(scalar.properties.generalCategory) && !percentSigns.contains(character)
+        return punctuation.contains(scalar.properties.generalCategory)
+            && !percentSigns.contains(character)
     }
 
-    private static func figures(in characters: [Character], from index: inout Int) -> ([String], [String]) {
+    private static func figures(
+        in characters: [Character],
+        from index: inout Int
+    ) -> ([String], [String]) {
         var groups = [""]
         var marks: [String] = []
         while index < characters.count {
             let current = characters[index]
             if isFigure(current) {
                 groups[groups.count - 1].append(current)
-            } else if isPunctuation(current), index + 1 < characters.count, isFigure(characters[index + 1]) {
+            } else if isPunctuation(current), index + 1 < characters.count,
+                isFigure(characters[index + 1])
+            {
                 marks.append(String(current))
                 groups.append("")
             } else {
