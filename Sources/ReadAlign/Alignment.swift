@@ -5,7 +5,7 @@ struct Alignment {
     let heard: [String]
     let threshold: Double
     let equivalent: ((String, String, String?) -> Bool)?
-    let printedParts: [Int]
+    let printedParts: [[String]]
     var expectedReadings: [Numerals.Readings?] = []
     var heardReadings: [Numerals.Readings?] = []
 
@@ -67,6 +67,7 @@ struct Alignment {
             return said(parts, as: readings) ? 1 : -.infinity
         }
         guard !Numerals.hasFigures(expected[row]) else { return -.infinity }
+        if saysPartByPart(row, heardFrom: column - span + 1, span: span) { return 1 }
         guard joinable(parts), !expected[row].isEmpty else { return mismatchPenalty }
         let joined = parts.joined()
         if equivalent?(expected[row], joined, row > 0 ? expected[row - 1] : nil) == true {
@@ -76,8 +77,22 @@ struct Alignment {
         return worth(TranscriptAligner.similarity(expected[row], joined), against: joinThreshold)
     }
 
+    func saysPartByPart(_ row: Int, heardFrom first: Int, span: Int) -> Bool {
+        let printed = printedParts[row]
+        return printed.count == span && span > 1
+            && printed.indices.allSatisfy { says(printed[$0], heardAt: first + $0) }
+            && printed.indices.contains { reading(heardReadings, at: first + $0) != nil }
+    }
+
+    func says(_ part: String, heardAt column: Int) -> Bool {
+        if let readings = reading(heardReadings, at: column) {
+            return !Numerals.hasFigures(part) && readings.says(TranscriptAligner.fold(part))
+        }
+        return TranscriptAligner.fold(heard[column]) == TranscriptAligner.fold(part)
+    }
+
     func spans(forExpectedAt row: Int) -> Int {
-        max(Rules.shared.joinSpan, printedParts[row])
+        max(Rules.shared.joinSpan, printedParts[row].count)
     }
 
     func consideredSpans(forExpectedAt row: Int) -> ClosedRange<Int> {

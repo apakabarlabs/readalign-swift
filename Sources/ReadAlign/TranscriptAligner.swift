@@ -109,7 +109,7 @@ public enum TranscriptAligner {
             heard: heard.map(normalize),
             threshold: threshold,
             equivalent: equivalent,
-            printedParts: expected.map(printedParts),
+            printedParts: expected.map(compoundParts),
             expectedReadings: expected.map { numerals?.readings(of: $0) },
             heardReadings: heard.map { numerals?.readings(of: $0) }
         )
@@ -205,7 +205,11 @@ public enum TranscriptAligner {
     }
 
     static func printedParts(_ word: String) -> Int {
-        max(word.split(separator: "-").count, 1)
+        max(compoundParts(word).count, 1)
+    }
+
+    static func compoundParts(_ word: String) -> [String] {
+        word.split(separator: "-").map(String.init)
     }
 
     static func similarity(_ left: String, _ right: String) -> Double {
