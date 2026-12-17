@@ -6,6 +6,7 @@ struct Alignment {
     let threshold: Double
     let equivalent: ((String, String, String?) -> Bool)?
     let printedParts: [[String]]
+    var numerals: Numerals?
     var expectedReadings: [Numerals.Readings?] = []
     var heardReadings: [Numerals.Readings?] = []
 
@@ -26,10 +27,15 @@ struct Alignment {
         if equivalent?(expected[row], heard[column], row > 0 ? expected[row - 1] : nil) == true {
             return 1
         }
-        if Numerals.hasFigures(expected[row]) || Numerals.hasFigures(heard[column]) {
+        if numeric(row, column) {
             return sameNumber(row, column) ? 1 : mismatchPenalty
         }
         return worth(TranscriptAligner.similarity(expected[row], heard[column]), against: threshold)
+    }
+
+    func numeric(_ row: Int, _ column: Int) -> Bool {
+        reading(expectedReadings, at: row) != nil || reading(heardReadings, at: column) != nil
+            || Numerals.hasFigures(expected[row]) || Numerals.hasFigures(heard[column])
     }
 
     func sameNumber(_ row: Int, _ column: Int) -> Bool {
@@ -48,16 +54,20 @@ struct Alignment {
         }
     }
 
+    func codeForm(_ text: String) -> String {
+        numerals?.language.readingForm(text) ?? TranscriptAligner.fold(text)
+    }
+
     func written(_ parts: ArraySlice<String>, together token: String) -> Bool {
         guard Numerals.hasFigures(token) || parts.contains(where: Numerals.hasFigures) else {
             return false
         }
         return !token.isEmpty && parts.allSatisfy { !$0.isEmpty }
-            && TranscriptAligner.fold(parts.joined()) == TranscriptAligner.fold(token)
+            && codeForm(parts.joined()) == codeForm(token)
     }
 
     func said(_ parts: ArraySlice<String>, as readings: Numerals.Readings) -> Bool {
-        joinable(parts) && readings.says(parts.joined())
+        joinable(parts) && readings.says(parts.joined(separator: " "))
     }
 
     func joinedHeard(_ row: Int, _ column: Int, span: Int) -> Double {
@@ -151,6 +161,9 @@ struct Alignment {
         let said = heard[column - 1] + heard[column]
         if equivalent?(written, said, row > 1 ? expected[row - Self.pair] : nil) == true {
             return 1
+        }
+        for offset in 0..<Self.pair where numeric(row - offset, column - offset) {
+            if !sameNumber(row - offset, column - offset) { return mismatchPenalty }
         }
         return worth(TranscriptAligner.similarity(written, said), against: joinThreshold)
     }

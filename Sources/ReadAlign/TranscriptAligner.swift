@@ -104,14 +104,13 @@ public enum TranscriptAligner {
         numerals: Numerals? = nil
     ) -> [WordMatch] {
         guard !expected.isEmpty, !heard.isEmpty else { return [] }
-        let expected = expected.map { numerals?.decimal($0) ?? $0 }
-        let heard = heard.map { numerals?.decimal($0) ?? $0 }
         let alignment = Alignment(
             expected: expected.map(normalize),
             heard: heard.map(normalize),
             threshold: threshold,
             equivalent: equivalent,
             printedParts: expected.map(compoundParts),
+            numerals: numerals,
             expectedReadings: expected.map { numerals?.readings(of: $0) },
             heardReadings: heard.map { numerals?.readings(of: $0) }
         )
@@ -215,8 +214,11 @@ public enum TranscriptAligner {
     }
 
     static func similarity(_ left: String, _ right: String) -> Double {
-        let written = fold(left)
-        let said = fold(right)
+        letterSimilarity(fold(left), fold(right))
+    }
+
+    /// Compares two already normalized spellings without removing any additional marks.
+    public static func letterSimilarity(_ written: String, _ said: String) -> Double {
         if written == said { return 1 }
         if written.isEmpty || said.isEmpty { return 0 }
         let writtenLetters = clusters(written)

@@ -28,9 +28,21 @@ struct NumberTests {
         .tests
         .flatMap(\.cases)
 
+    @Test func extendedReadingsAreOptional() throws {
+        let strict = try #require(Numerals(language: "spa"))
+        let extended = try #require(Numerals(language: "spa", romanAndLetterCodes: true))
+        #expect(!strict.agree("XIX", "diecinueve"))
+        #expect(!strict.agree("D2", "de dos"))
+        #expect(extended.agree("D2", "de dos"))
+        #expect(!extended.agree("D2", "dedos"))
+        #expect(extended.agree("XIX", "xix"))
+    }
+
     @Test(arguments: cases)
     func readsAsTheCorpusSays(numberCase: NumberCase) throws {
-        let numerals = try #require(Numerals(language: numberCase.language))
+        let numerals = try #require(
+            Numerals(language: numberCase.language, romanAndLetterCodes: true)
+        )
         #expect(numerals.reads(numberCase.figures, as: numberCase.words) == numberCase.reads)
     }
 

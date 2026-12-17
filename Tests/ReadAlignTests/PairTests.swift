@@ -77,7 +77,7 @@ struct PairTests {
             heard: pairCase.heard,
             threshold: pairCase.threshold,
             equivalent: pairCase.patch,
-            numerals: pairCase.language.map { Numerals(language: $0)! }
+            numerals: pairCase.language.map { Numerals(language: $0, romanAndLetterCodes: true)! }
         )
 
         for wanted in pairCase.want ?? [] {

@@ -218,11 +218,14 @@ Readings are matched, not listed. A Serbian number may be said in tens of thousa
 
 Every way of saying a number is offered, because a reader who says any of them has said it. One that nobody uses (`twenty hundred` for 2000, `cien cincuenta`) costs nothing, since a reading is only ever compared with what is printed.
 
+Set `Numerals(language: "spa", romanAndLetterCodes: true)` to enable the following readings.
 With `romanPlaces`, a canonical uppercase Roman numeral from I through MMMCMXCIX
 uses the language’s cardinal readings. In Spanish, `XIX` reads as `diecinueve`.
 The `letterNames` table adds spoken names for a sequence of letters in a token with
 digits. Spanish `B2` accepts both `b dos` and `be dos`. A letter by itself keeps its
-ordinary spelling. The letters in `preserveLetters` keep their marks when comparing
+ordinary spelling. Literal spellings match first, so `MI casa` still matches `mi casa`.
+A spoken letter name and number need a word boundary, as in `de dos` for `D2`.
+The letters in `preserveLetters` keep their marks when comparing
 codes and their readings, so Spanish `Ñ2` and `N2` stay distinct.
 
 #### Not covered

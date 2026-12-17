@@ -8,8 +8,8 @@ public struct Numerals: Sendable {
         let one: [String]
         let joins: [Int: [String]]
         let preserveLetters: [String]?
-        let romanPlaces: [[String]]?
-        let letterNames: [String: [String]]?
+        var romanPlaces: [[String]]?
+        var letterNames: [String: [String]]?
         let pairs: Bool?
         let marks: [String: [String]]?
         let elideZeroAfter: [String]?
@@ -28,18 +28,39 @@ public struct Numerals: Sendable {
         let longest: Int
         private let parted: Automaton
         private let spoken: Automaton
+        private let sections: [Automaton]
 
         private let language: Language
 
-        init(_ said: Said, literal: Said, language: Language) {
+        init(_ parts: [Said], literal: Said, language: Language) {
             self.language = language
-            longest = said.longest
+            longest = Said.all(parts).longest
             parted = Automaton(literal, keepingPauses: true)
-            spoken = Automaton(said, keepingPauses: false)
+            spoken = Automaton(literal, keepingPauses: false)
+            sections =
+                language.letterNames != nil && parts.count > 1
+                ? parts.map { Automaton($0, keepingPauses: false) } : []
         }
 
         func says(_ words: String) -> Bool {
-            spoken.accepts(language.readingForm(words))
+            let tokens = words.split(whereSeparator: { $0.isWhitespace }).map {
+                language.readingForm(TranscriptAligner.normalize(String($0)))
+            }.filter { !$0.isEmpty }
+            if spoken.accepts(tokens.joined()) { return true }
+            guard !sections.isEmpty, tokens.count >= sections.count else { return false }
+            var starts: Set<Int> = [0]
+            for section in sections {
+                var ends = Set<Int>()
+                for start in starts {
+                    var text = ""
+                    for index in start..<tokens.count {
+                        text += tokens[index]
+                        if section.accepts(text) { ends.insert(index + 1) }
+                    }
+                }
+                starts = ends
+            }
+            return starts.contains(tokens.count)
         }
 
         func shares(with other: Readings) -> Bool {
@@ -53,7 +74,15 @@ public struct Numerals: Sendable {
     let limit: Int
 
     public init?(language code: String) {
-        guard let language = Self.languages[code] else { return nil }
+        self.init(language: code, romanAndLetterCodes: false)
+    }
+
+    public init?(language code: String, romanAndLetterCodes: Bool) {
+        guard var language = Self.languages[code] else { return nil }
+        if !romanAndLetterCodes {
+            language.romanPlaces = nil
+            language.letterNames = nil
+        }
         self.init(language)
     }
 
@@ -70,7 +99,7 @@ public struct Numerals: Sendable {
     public static var languageCodes: [String] { languages.keys.sorted() }
 
     public func reads(_ token: String, as words: String) -> Bool {
-        readings(of: token)?.says(TranscriptAligner.normalize(words)) == true
+        readings(of: token)?.says(words) == true
     }
 
     public func agree(_ written: String, _ said: String) -> Bool {
@@ -81,9 +110,9 @@ public struct Numerals: Sendable {
         case let (.some(one), .some(other)):
             return one.shares(with: other)
         case let (.some(one), .none):
-            return !Self.hasFigures(right) && one.says(right)
+            return !Self.hasFigures(right) && one.says(said)
         case let (.none, .some(other)):
-            return !Self.hasFigures(left) && other.says(left)
+            return !Self.hasFigures(left) && other.says(written)
         case (.none, .none):
             return false
         }
@@ -120,7 +149,7 @@ public struct Numerals: Sendable {
             }
             index += 1
         }
-        return Readings(.all(parts), literal: .all(literals), language: language)
+        return Readings(parts, literal: .all(literals), language: language)
     }
 
     private func number(

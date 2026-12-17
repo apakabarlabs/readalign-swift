@@ -126,6 +126,8 @@ tests:
 
   - section: "Roman numerals and spoken letter names in Spanish codes"
     cases:
+      - {language: spa, figures: "D2", words: "dedos", reads: false}
+      - {language: spa, figures: "D2", words: "de dos", reads: true}
       - {language: spa, figures: "B2", words: "be dos", reads: true}
       - {language: spa, figures: "B2", words: "b dos", reads: true}
       - {language: spa, figures: "XIX", words: "diecinueve", reads: true}
