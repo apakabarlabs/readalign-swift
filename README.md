@@ -222,7 +222,8 @@ With `romanPlaces`, a canonical uppercase Roman numeral from I through MMMCMXCIX
 uses the language’s cardinal readings. In Spanish, `XIX` reads as `diecinueve`.
 The `letterNames` table adds spoken names for a sequence of letters in a token with
 digits. Spanish `B2` accepts both `b dos` and `be dos`. A letter by itself keeps its
-ordinary spelling.
+ordinary spelling. The letters in `preserveLetters` keep their marks when comparing
+codes and their readings, so Spanish `Ñ2` and `N2` stay distinct.
 
 #### Not covered
 

@@ -77,6 +77,7 @@ eng:
     "%": [percent, per cent]
 
 spa:
+  preserveLetters: [ñ, ü]
   romanPlaces:
     - ["", M, MM, MMM]
     - ["", C, CC, CCC, CD, D, DC, DCC, DCCC, CM]

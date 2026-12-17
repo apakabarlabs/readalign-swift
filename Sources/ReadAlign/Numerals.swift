@@ -7,6 +7,7 @@ public struct Numerals: Sendable {
         let scales: [Int: [String]]
         let one: [String]
         let joins: [Int: [String]]
+        let preserveLetters: [String]?
         let romanPlaces: [[String]]?
         let letterNames: [String: [String]]?
         let pairs: Bool?
@@ -28,14 +29,17 @@ public struct Numerals: Sendable {
         private let parted: Automaton
         private let spoken: Automaton
 
-        init(_ said: Said, literal: Said) {
+        private let language: Language
+
+        init(_ said: Said, literal: Said, language: Language) {
+            self.language = language
             longest = said.longest
             parted = Automaton(literal, keepingPauses: true)
             spoken = Automaton(said, keepingPauses: false)
         }
 
         func says(_ words: String) -> Bool {
-            spoken.accepts(words)
+            spoken.accepts(language.readingForm(words))
         }
 
         func shares(with other: Readings) -> Bool {
@@ -66,7 +70,7 @@ public struct Numerals: Sendable {
     public static var languageCodes: [String] { languages.keys.sorted() }
 
     public func reads(_ token: String, as words: String) -> Bool {
-        readings(of: token)?.says(Self.plain(words)) == true
+        readings(of: token)?.says(TranscriptAligner.normalize(words)) == true
     }
 
     public func agree(_ written: String, _ said: String) -> Bool {
@@ -77,9 +81,9 @@ public struct Numerals: Sendable {
         case let (.some(one), .some(other)):
             return one.shares(with: other)
         case let (.some(one), .none):
-            return !Self.hasFigures(right) && one.says(Self.plain(said))
+            return !Self.hasFigures(right) && one.says(right)
         case let (.none, .some(other)):
-            return !Self.hasFigures(left) && other.says(Self.plain(written))
+            return !Self.hasFigures(left) && other.says(left)
         case (.none, .none):
             return false
         }
@@ -110,13 +114,13 @@ public struct Numerals: Sendable {
                 literals.append(said)
                 parts.append(said)
             case let .letters(letters):
-                let literal = Said.word(Self.plain(letters), words: 1, value: 0)
+                let literal = Said.word(language.readingForm(letters), words: 1, value: 0)
                 literals.append(literal)
                 parts.append(codeLetters(letters, literal: literal))
             }
             index += 1
         }
-        return Readings(.all(parts), literal: .all(literals))
+        return Readings(.all(parts), literal: .all(literals), language: language)
     }
 
     private func number(

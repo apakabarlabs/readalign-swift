@@ -535,3 +535,12 @@ tests:
             heard: [0, 2]
           - expected: [1, 2]
             heard: [1, 2]
+
+      - name: "distinct letters in a Spanish code"
+        language: spa
+        expected: ["Ñ2"]
+        heard: ["N2"]
+        threshold: 0.6
+        want_absent:
+          - expected: [0, 1]
+            heard: [0, 1]

@@ -137,6 +137,8 @@ tests:
       - {language: spa, figures: "xix", words: "diecinueve", reads: false}
       - {language: eng, figures: "XIX", words: "nineteen", reads: false}
       - {language: spa, figures: "Ñ2", words: "eñe dos", reads: true}
+      - {language: spa, figures: "Ñ2", words: "ene dos", reads: false}
+      - {language: spa, figures: "Ü2", words: "u dos", reads: false}
       - {language: spa, figures: "BC2", words: "be ce dos", reads: true}
       - {language: spa, figures: "B2", words: "be tres", reads: false}
       - {language: spa, figures: "B2", words: "ce dos", reads: false}

@@ -39,10 +39,10 @@ struct Alignment {
             return written.shares(with: said)
         case let (.some(written), .none):
             return !Numerals.hasFigures(heard[column])
-                && written.says(TranscriptAligner.fold(heard[column]))
+                && written.says(heard[column])
         case let (.none, .some(said)):
             return !Numerals.hasFigures(expected[row])
-                && said.says(TranscriptAligner.fold(expected[row]))
+                && said.says(expected[row])
         case (.none, .none):
             return false
         }
@@ -57,7 +57,7 @@ struct Alignment {
     }
 
     func said(_ parts: ArraySlice<String>, as readings: Numerals.Readings) -> Bool {
-        joinable(parts) && readings.says(TranscriptAligner.fold(parts.joined()))
+        joinable(parts) && readings.says(parts.joined())
     }
 
     func joinedHeard(_ row: Int, _ column: Int, span: Int) -> Double {
@@ -86,7 +86,7 @@ struct Alignment {
 
     func says(_ part: String, heardAt column: Int) -> Bool {
         if let readings = reading(heardReadings, at: column) {
-            return !Numerals.hasFigures(part) && readings.says(TranscriptAligner.fold(part))
+            return !Numerals.hasFigures(part) && readings.says(part)
         }
         return TranscriptAligner.fold(heard[column]) == TranscriptAligner.fold(part)
     }

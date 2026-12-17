@@ -16,8 +16,25 @@ extension Numerals {
         var parts: [Said] = []
         for letter in letters {
             guard let forms = names[String(letter)] else { return literal }
-            parts.append(words(forms, value: 0))
+            let spoken = forms.map {
+                Said.word(
+                    language.readingForm(TranscriptAligner.normalize($0)),
+                    words: Self.count($0),
+                    value: 0
+                )
+            }
+            parts.append(.any(spoken))
         }
         return .any([literal, .all(parts)])
+    }
+}
+
+extension Numerals.Language {
+    func readingForm(_ normalized: String) -> String {
+        guard let preserveLetters else { return TranscriptAligner.fold(normalized) }
+        return normalized.map {
+            let letter = String($0)
+            return preserveLetters.contains(letter) ? letter : TranscriptAligner.fold(letter)
+        }.joined()
     }
 }
