@@ -9,6 +9,7 @@ public struct Numerals: Sendable {
         let joins: [Int: [String]]
         let pairs: Bool?
         let marks: [String: [String]]?
+        let elideZeroAfter: [String]?
         let groups: [String]?
         let ordinal: Ordinal?
         let signs: [String: [String]]?

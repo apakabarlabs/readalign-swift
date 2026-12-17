@@ -166,7 +166,7 @@ Which characters belong to a token is the same for every language, so a tokenize
 
 `Words.spoken`, `normalize` and readaloudkit's `WordTokenizer` all keep these, so `$12`, `12€` and `12` are three different words. A hyphen or minus before figures is not between two figures and does not stay: `-5` is the token `5`.
 
-Which of those a language says, and how, is its own. A mark it does not list in `marks` or `groups`, or a sign it does not list in `signs`, leaves the token with no reading: `24/7` and `10-14` match only the same figures. Letters in a token are cut into words at every character that is neither a letter nor a figure. The first word after the figures and the sign beside them, if it is one of its ordinal marks (`st` in `21st`, `21-st` and `21st-century`), makes the number an ordinal and is not said; any other words are said as written, so `12-hour` reads `twelve hour` and `B2` reads `b two`. A sign is said after the number wherever it stands.
+Which of those a language says, and how, is its own. A mark it does not list in `marks` or `groups`, or a sign it does not list in `signs`, leaves the token with no reading: `24/7` and `10-14` in English match only the same figures. Letters in a token are cut into words at every character that is neither a letter nor a figure. The first word after the figures and the sign beside them, if it is one of its ordinal marks (`st` in `21st`, `21-st` and `21st-century`), makes the number an ordinal and is not said; any other words are said as written, so `12-hour` reads `twelve hour` and `B2` reads `b two`. A sign is said after the number wherever it stands.
 
 #### What a language gives
 
@@ -178,6 +178,7 @@ Which of those a language says, and how, is its own. A mark it does not list in 
 | `joins` | what may be said after a part at least this large, before the rest | `10: [y]`: `treinta y uno` |
 | `pairs` | that three or four figures may be said as two numbers; needs a scale of 100 | `nineteen ninety-nine`, `four thirty` |
 | `marks` | each way a mark between figures is said | `",": [zarez]`: `9,8` is `devet zarez osam` |
+| `elideZeroAfter` | marks after which an all-zero group may go unsaid | `[ ".", ":" ]`: `4:00` can be `four` |
 | `groups` | the marks that group thousands | `3.000` is `tres mil` |
 | `ordinal` | `stems`: by number, what its word becomes before an ordinal ending, where that is not the word itself; `endings`; `marks`: what is written after the figures of an ordinal, `""` for nothing | `1: [fir]`, `st`: `first` |
 | `signs` | each way a sign is said | `"$": [dollars, dollar]` |
@@ -195,7 +196,7 @@ The join after a part is the one listed for the largest key no larger than the p
 
 Before any of that, figures with leading zeros say every leading zero with one and the same form of 0, and the rest by the steps above; the last figure is never a leading zero, it is the number: `05` is `oh five`, `0430` is `oh four thirty`, `00` is `zero zero`, `007` is `oh oh seven` and never `zero oh seven`. The last two figures of a pair in step 4 are said this way too, so `1905` is `nineteen oh five` and not `nineteen five`.
 
-A mark is said in any of its forms, and the figures after it as above: `2.5` is `two point five`. Where the mark may itself go unsaid (a form of `""`), figures after it that are all zeros may go unsaid with it: `4:00` is `four`, while `3.000` is never `tres`.
+A mark is said in any of its forms, and the figures after it as above: `2.5` is `two point five`. An empty form leaves the mark unsaid. In Serbian, `9-8` reads `devet osam` and `9-0` reads `devet nula`. After marks listed in `elideZeroAfter`, an all-zero group can be left unsaid, so English `4:00` can read `four`.
 
 A group mark is a group only when exactly three figures follow it, every time: `3.000` is `tres mil`, while `1.5` is never `quince`. Where a group mark is also a mark of its own, both readings are offered. Any number of figures may stand before the first group mark. Groups may end in one mark the language lists in `marks` and not in `groups`, said as marks are: `1,000.5` is `one thousand point five`, `3.000,5` is `tres mil coma cinco`; after a second such mark the groups are not read as groups, so the token is read mark by mark if the language lists every one of its marks in `marks`, and otherwise has no reading: `3.000,5,5` is `tres punto cero cero cero coma cinco coma cinco`, and `1,000.5.5` has no reading.
 
@@ -227,7 +228,7 @@ These match only the same figures, or nothing:
 - units written short (`kg`);
 - decades written with letters (`1990s`, `70s`);
 - Spanish ordinals (`1.º`);
-- ranges and fractions (`10-14`, `24/7`);
+- reading ranges as ranges or fractions as fractions (`10-14`, `24/7`);
 - a sign a recogniser writes besides saying its word (`$45 Australian dollars`);
 - a minus (`-5` is `5`).
 
@@ -287,7 +288,7 @@ Two things it does not hold, and cannot, because neither reaches the result:
 ## Install
 
 ```swift
-.package(url: "https://github.com/apakabarlabs/readalign-swift", from: "0.26.0")
+.package(url: "https://github.com/apakabarlabs/readalign-swift", from: "0.27.0")
 ```
 
 Before 1.0, a minor release may change the API. Pin an exact version when that matters to you.

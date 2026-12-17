@@ -35,7 +35,7 @@ extension Numerals {
                 }
                 options.append(.all([.any(said), after]))
             }
-            if forms.contains(""), group.allSatisfy({ $0 == "0" }) {
+            if language.elideZeroAfter?.contains(mark) == true, group.allSatisfy({ $0 == "0" }) {
                 options.append(.nothing)
             }
             guard let step = Self.either(options) else { return nil }
