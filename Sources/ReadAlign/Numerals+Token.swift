@@ -14,7 +14,7 @@ extension Numerals {
         var index = 0
 
         func closeLetters() {
-            let said = plain(letters)
+            let said = TranscriptAligner.normalize(letters)
             if !said.isEmpty { runs.append(.letters(said)) }
             letters = ""
         }

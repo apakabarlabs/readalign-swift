@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.0
+
+### Added
+- Spanish numeral matching reads Roman numerals and letter names in codes.
+  Both directions work for `XIX` and `diecinueve`, and for `B2` and `be dos`.
+
 ## 0.27.0
 
 ### Fixed

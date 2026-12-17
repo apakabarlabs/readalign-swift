@@ -7,6 +7,8 @@ public struct Numerals: Sendable {
         let scales: [Int: [String]]
         let one: [String]
         let joins: [Int: [String]]
+        let romanPlaces: [[String]]?
+        let letterNames: [String: [String]]?
         let pairs: Bool?
         let marks: [String: [String]]?
         let elideZeroAfter: [String]?
@@ -26,9 +28,9 @@ public struct Numerals: Sendable {
         private let parted: Automaton
         private let spoken: Automaton
 
-        init(_ said: Said) {
+        init(_ said: Said, literal: Said) {
             longest = said.longest
-            parted = Automaton(said, keepingPauses: true)
+            parted = Automaton(literal, keepingPauses: true)
             spoken = Automaton(said, keepingPauses: false)
         }
 
@@ -84,7 +86,8 @@ public struct Numerals: Sendable {
     }
 
     func readings(of token: String) -> Readings? {
-        guard let runs = Self.runs(of: token) else { return nil }
+        guard let runs = Self.runs(of: decimal(token)) else { return nil }
+        var literals: [Said] = []
         var parts: [Said] = []
         var index = 0
         while index < runs.count {
@@ -93,7 +96,9 @@ public struct Numerals: Sendable {
                 var ordinalOnly = false
                 if index + 1 < runs.count, case let .letters(next) = runs[index + 1],
                     let ordinal = language.ordinal,
-                    ordinal.marks.contains(where: { !$0.isEmpty && Self.plain($0) == next })
+                    ordinal.marks.contains(where: {
+                        !$0.isEmpty && Self.plain($0) == Self.plain(next)
+                    })
                 {
                     ordinalOnly = true
                     index += 1
@@ -102,13 +107,16 @@ public struct Numerals: Sendable {
                 else {
                     return nil
                 }
+                literals.append(said)
                 parts.append(said)
             case let .letters(letters):
-                parts.append(.word(letters, words: 1, value: 0))
+                let literal = Said.word(Self.plain(letters), words: 1, value: 0)
+                literals.append(literal)
+                parts.append(codeLetters(letters, literal: literal))
             }
             index += 1
         }
-        return Readings(.all(parts))
+        return Readings(.all(parts), literal: .all(literals))
     }
 
     private func number(

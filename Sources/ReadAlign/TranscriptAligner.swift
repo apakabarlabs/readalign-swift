@@ -104,6 +104,8 @@ public enum TranscriptAligner {
         numerals: Numerals? = nil
     ) -> [WordMatch] {
         guard !expected.isEmpty, !heard.isEmpty else { return [] }
+        let expected = expected.map { numerals?.decimal($0) ?? $0 }
+        let heard = heard.map { numerals?.decimal($0) ?? $0 }
         let alignment = Alignment(
             expected: expected.map(normalize),
             heard: heard.map(normalize),

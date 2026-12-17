@@ -218,12 +218,16 @@ Readings are matched, not listed. A Serbian number may be said in tens of thousa
 
 Every way of saying a number is offered, because a reader who says any of them has said it. One that nobody uses (`twenty hundred` for 2000, `cien cincuenta`) costs nothing, since a reading is only ever compared with what is printed.
 
+With `romanPlaces`, a canonical uppercase Roman numeral from I through MMMCMXCIX
+uses the language’s cardinal readings. In Spanish, `XIX` reads as `diecinueve`.
+The `letterNames` table adds spoken names for a sequence of letters in a token with
+digits. Spanish `B2` accepts both `b dos` and `be dos`. A letter by itself keeps its
+ordinary spelling.
+
 #### Not covered
 
 These match only the same figures, or nothing:
 
-- Roman numerals (`XIX`);
-- letters said by name (`B2` for `be dos`);
 - approximate numbers (`педесетак` for `50`);
 - units written short (`kg`);
 - decades written with letters (`1990s`, `70s`);
@@ -288,7 +292,7 @@ Two things it does not hold, and cannot, because neither reaches the result:
 ## Install
 
 ```swift
-.package(url: "https://github.com/apakabarlabs/readalign-swift", from: "0.27.0")
+.package(url: "https://github.com/apakabarlabs/readalign-swift", from: "0.28.0")
 ```
 
 Before 1.0, a minor release may change the API. Pin an exact version when that matters to you.
