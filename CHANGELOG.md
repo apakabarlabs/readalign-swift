@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.30.0
+
+### Changed
+- `Numerals.values` replaces `isNumber`. It returns the integer readings of a token so
+  callers can distinguish different spellings of one number from different numbers.
+
 ## 0.29.0
 
 ### Added

@@ -144,7 +144,9 @@ The other way round, a recogniser may hear every word and write several with no 
 
 ### Numbers
 
-Use `isNumber` to check a single token before comparing similar spellings.
+Use `values` to get the integer readings of a single token before comparing similar spellings.
+For words this covers 0 through 99 and the numbers and scales listed in the language table.
+For figures, `14%` gives 14 and a decimal fraction gives an empty set.
 For English it recognizes `fourteen`, `twenty-third`, `14` and `14%`.
 A code such as `B2` is excluded even with letter readings enabled.
 Use `agree` to compare the actual readings of two tokens.
@@ -303,7 +305,7 @@ Two things it does not hold, and cannot, because neither reaches the result:
 ## Install
 
 ```swift
-.package(url: "https://github.com/apakabarlabs/readalign-swift", from: "0.29.0")
+.package(url: "https://github.com/apakabarlabs/readalign-swift", from: "0.30.0")
 ```
 
 Before 1.0, a minor release may change the API. Pin an exact version when that matters to you.

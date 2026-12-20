@@ -27,13 +27,13 @@ struct NumberTests {
     struct Word: Codable {
         let language: String
         let word: String
-        let number: Bool
+        let values: Set<Int>
     }
 
     @Test(arguments: Corpus.load("number-words.yaml", as: [Word].self))
     func recognizesNumbers(_ sample: Word) throws {
         let numbers = try #require(Numerals(language: sample.language))
-        #expect(numbers.isNumber(sample.word) == sample.number)
+        #expect(numbers.values(sample.word) == sample.values)
     }
 
     static let cases: [NumberCase] = Corpus.load("number_tests.yaml", as: NumberFile.self)
@@ -43,8 +43,8 @@ struct NumberTests {
     @Test func extendedReadingsAreOptional() throws {
         let strict = try #require(Numerals(language: "spa"))
         let extended = try #require(Numerals(language: "spa", romanAndLetterCodes: true))
-        #expect(extended.isNumber("XIX"))
-        #expect(!extended.isNumber("B2"))
+        #expect(extended.values("XIX") == [19])
+        #expect(extended.values("B2").isEmpty)
         #expect(!strict.agree("XIX", "diecinueve"))
         #expect(!strict.agree("D2", "de dos"))
         #expect(extended.agree("D2", "de dos"))

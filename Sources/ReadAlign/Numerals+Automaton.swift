@@ -114,6 +114,16 @@ extension Numerals {
             return found
         }
 
+        func visitSpellings(_ visit: (String) -> Void) {
+            func walk(_ state: Int, _ text: String) {
+                if state == end { visit(text); return }
+                for step in steps[state] {
+                    walk(step.to, text + (step.scalar.map(String.init) ?? ""))
+                }
+            }
+            walk(0, "")
+        }
+
         func accepts(_ text: String) -> Bool {
             var states = closure([0])
             for scalar in text.unicodeScalars {

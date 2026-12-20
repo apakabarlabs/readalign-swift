@@ -97,36 +97,47 @@ public struct Numerals: Sendable {
 
     public static var languageCodes: [String] { languages.keys.sorted() }
 
-    /// Whether one token is a cardinal, ordinal or signed number in this language.
-    public func isNumber(_ word: String) -> Bool {
+    /// Integer readings of one token. Word forms cover 0 through 99 and the numbers
+    /// and scales listed in the language table. A percentage keeps its printed value.
+    public func values(_ word: String) -> Set<Int> {
         if let runs = Self.runs(of: decimal(word)) {
-            guard case .figures = runs.first else { return false }
-            if runs.count == 2, case let .letters(mark) = runs[1] {
-                guard language.ordinal?.marks.contains(Self.plain(mark)) == true else {
-                    return false
-                }
-            } else if runs.count != 1 {
-                return false
-            }
-            return readings(of: word) != nil
+            guard case let .figures(groups, marks, _) = runs.first,
+                runs.count == 1 || (runs.count == 2 && isOrdinalMark(runs[1])),
+                marks.isEmpty || grouped(groups, marks: marks) != nil,
+                let value = Int(groups.joined()), readings(of: word) != nil
+            else { return [] }
+            return [value]
         }
         let text = language.readingForm(TranscriptAligner.normalize(word))
-        return !text.isEmpty && Self.numberWords[code]?.accepts(text) == true
+        return Self.numberWords[code]?[text] ?? []
+    }
+
+    private func isOrdinalMark(_ run: Run) -> Bool {
+        guard case let .letters(next) = run, let ordinal = language.ordinal else { return false }
+        return ordinal.marks.contains { !$0.isEmpty && Self.plain($0) == Self.plain(next) }
     }
 
     private static let numberWords = Dictionary(
-        uniqueKeysWithValues: languageCodes.compactMap { code -> (String, Automaton)? in
+        uniqueKeysWithValues: languageCodes.compactMap { code -> (String, [String: Set<Int>])? in
             guard let numbers = Numerals(language: code) else { return nil }
-            let language = numbers.language
-            let values = Set(0...99).union(language.numbers.keys).union(language.scales.keys)
-            let cardinal = Said.any(values.compactMap(numbers.cardinal))
-            var forms = [cardinal]
-            if let ordinal = language.ordinal, let words = numbers.ordinal(cardinal, ordinal) {
-                forms.append(words)
-            }
-            return (code, Automaton(.any(forms), keepingPauses: false))
+            return (code, numbers.wordValues())
         }
     )
+
+    private func wordValues() -> [String: Set<Int>] {
+        var result = [String: Set<Int>]()
+        for value in Set(0...99).union(language.numbers.keys).union(language.scales.keys) {
+            guard let cardinal = cardinal(value) else { continue }
+            var forms = [cardinal]
+            if let rule = language.ordinal, let words = ordinal(cardinal, rule) {
+                forms.append(words)
+            }
+            Automaton(.any(forms), keepingPauses: false).visitSpellings { text in
+                if !text.isEmpty { result[text, default: []].insert(value) }
+            }
+        }
+        return result
+    }
 
     public func reads(_ token: String, as words: String) -> Bool {
         readings(of: token)?.says(words) == true
@@ -157,12 +168,7 @@ public struct Numerals: Sendable {
             switch runs[index] {
             case let .figures(groups, marks, sign):
                 var ordinalOnly = false
-                if index + 1 < runs.count, case let .letters(next) = runs[index + 1],
-                    let ordinal = language.ordinal,
-                    ordinal.marks.contains(where: {
-                        !$0.isEmpty && Self.plain($0) == Self.plain(next)
-                    })
-                {
+                if index + 1 < runs.count, isOrdinalMark(runs[index + 1]) {
                     ordinalOnly = true
                     index += 1
                 }
