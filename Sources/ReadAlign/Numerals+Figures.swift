@@ -3,10 +3,13 @@ import Foundation
 extension Numerals {
     /// Replaces the longest recognized number at each word boundary, preserving punctuation.
     public func figures(in text: String) -> String {
-        let tokens = text.split { !$0.isLetter && !$0.isNumber && !"-'’".contains($0) }
+        func isWordCharacter(_ character: Character) -> Bool {
+            TranscriptAligner.isLetter(String(character)) || character.isNumber
+        }
+        let tokens = text.split { !isWordCharacter($0) && !"-'’".contains($0) }
             .compactMap { token -> Range<String.Index>? in
-                guard let first = token.firstIndex(where: { $0.isLetter || $0.isNumber }),
-                    let last = token.lastIndex(where: { $0.isLetter || $0.isNumber })
+                guard let first = token.firstIndex(where: isWordCharacter),
+                    let last = token.lastIndex(where: isWordCharacter)
                 else { return nil }
                 return first..<text.index(after: last)
             }

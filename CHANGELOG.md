@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.32.0
+
+### Fixed
+- `Numerals.figures` preserves circled letters next to numbers by using the same
+  word boundaries as the number reader.
+
 ## 0.31.0
 
 ### Added
