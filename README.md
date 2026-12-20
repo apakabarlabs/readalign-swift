@@ -144,6 +144,11 @@ The other way round, a recogniser may hear every word and write several with no 
 
 ### Numbers
 
+Use `isNumber` to check a single token before comparing similar spellings.
+For English it recognizes `fourteen`, `twenty-third`, `14` and `14%`.
+A code such as `B2` is excluded even with letter readings enabled.
+Use `agree` to compare the actual readings of two tokens.
+
 A recogniser writes most numbers it hears in figures, and a text prints them either way: `I am thirty-four` comes back `I am 34`, `two thousand and thirteen` comes back `2013`, and `из деведесетих` comes back `is 90.`. Given a language, a token with figures in it matches the words that say it, on either side, whether one word (`thirty-four`) or a run of them (`cincuenta y cuatro`, `dve hiljade šesnaeste`):
 
 ```swift
@@ -298,7 +303,7 @@ Two things it does not hold, and cannot, because neither reaches the result:
 ## Install
 
 ```swift
-.package(url: "https://github.com/apakabarlabs/readalign-swift", from: "0.28.0")
+.package(url: "https://github.com/apakabarlabs/readalign-swift", from: "0.29.0")
 ```
 
 Before 1.0, a minor release may change the API. Pin an exact version when that matters to you.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.29.0
+
+### Added
+- `Numerals.isNumber` identifies a number written as a word or in figures, including
+  ordinals and percentages. A mixed code such as `B2` remains a code.
+
 ## 0.28.0
 
 ### Added

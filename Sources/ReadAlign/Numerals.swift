@@ -72,6 +72,7 @@ public struct Numerals: Sendable {
     static let languages: [String: Language] = Embedded.getYAML(Bundle.module, path: "numbers.yaml")
 
     let language: Language
+    private let code: String
     let limit: Int
 
     public init?(language code: String) {
@@ -84,10 +85,7 @@ public struct Numerals: Sendable {
             language.romanPlaces = nil
             language.letterNames = nil
         }
-        self.init(language)
-    }
-
-    init(_ language: Language) {
+        self.code = code
         precondition(!language.scales.isEmpty, "a language says its numbers up to a scale")
         precondition(
             language.pairs != true || language.scales[Self.hundred] != nil,
@@ -98,6 +96,37 @@ public struct Numerals: Sendable {
     }
 
     public static var languageCodes: [String] { languages.keys.sorted() }
+
+    /// Whether one token is a cardinal, ordinal or signed number in this language.
+    public func isNumber(_ word: String) -> Bool {
+        if let runs = Self.runs(of: decimal(word)) {
+            guard case .figures = runs.first else { return false }
+            if runs.count == 2, case let .letters(mark) = runs[1] {
+                guard language.ordinal?.marks.contains(Self.plain(mark)) == true else {
+                    return false
+                }
+            } else if runs.count != 1 {
+                return false
+            }
+            return readings(of: word) != nil
+        }
+        let text = language.readingForm(TranscriptAligner.normalize(word))
+        return !text.isEmpty && Self.numberWords[code]?.accepts(text) == true
+    }
+
+    private static let numberWords = Dictionary(
+        uniqueKeysWithValues: languageCodes.compactMap { code -> (String, Automaton)? in
+            guard let numbers = Numerals(language: code) else { return nil }
+            let language = numbers.language
+            let values = Set(0...99).union(language.numbers.keys).union(language.scales.keys)
+            let cardinal = Said.any(values.compactMap(numbers.cardinal))
+            var forms = [cardinal]
+            if let ordinal = language.ordinal, let words = numbers.ordinal(cardinal, ordinal) {
+                forms.append(words)
+            }
+            return (code, Automaton(.any(forms), keepingPauses: false))
+        }
+    )
 
     public func reads(_ token: String, as words: String) -> Bool {
         readings(of: token)?.says(words) == true
