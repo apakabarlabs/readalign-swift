@@ -15,7 +15,9 @@ extension Numerals {
             let scaled = Said.all([counting, words(language.scales[scale] ?? [], value: scale)])
             return joined(scaled, part: count * scale, rest: value % scale)
         }
-        guard let below = language.numbers.keys.filter({ $0 < value }).max(),
+        let tens = value / 10 * 10
+        let base = language.numbers[tens] != nil && tens > 0 ? tens : nil
+        guard let below = base ?? language.numbers.keys.filter({ $0 < value }).max(),
             let before = cardinal(below)
         else { return nil }
         return joined(before, part: below, rest: value - below)

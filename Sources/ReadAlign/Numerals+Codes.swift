@@ -1,6 +1,7 @@
 extension Numerals {
     func decimal(_ token: String) -> String {
-        guard let places = language.romanPlaces, !token.isEmpty else { return token }
+        guard let places = language.romanPlaces, token.count >= (language.romanMinLength ?? 1)
+        else { return token }
         var rest = token[...]
         var value = 0
         for place in places {

@@ -189,7 +189,7 @@ One rule for every language, giving every way of saying a number:
 
 1. A number listed in `numbers` is said in any of its forms, and in no other way.
 2. Otherwise, if it reaches a scale, take the largest scale it reaches. Say the count of that scale, then the scale, then, if anything is left, a join and the rest. A count of one is said as any form of one or of `one`. `2013` is `two thousand and thirteen`, `1996` is `mil novecientos noventa y seis`.
-3. Otherwise, take the largest number listed below it. Say that, a join, and the rest: `34` is `thirty four`.
+3. Otherwise, round down to the nearest ten. If that number is missing, take the largest listed number below the original one. Say that number, a join, and the rest. Polish `26` uses `20` and `6` even though `21` has its own entry.
 4. Where a language has `pairs`, a number of three or four figures may also be said as the figures before the last two, then the last two. The last two are said as the scale of 100 when they are both zero, and otherwise as a number: `nineteen hundred`, `nineteen oh five`, `twenty eleven`.
 
 The join after a part is the one listed for the largest key no larger than the part; with no such key, nothing is said there. A number from a thousand of the largest scale upwards has no reading.
@@ -220,7 +220,9 @@ Every way of saying a number is offered, because a reader who says any of them h
 
 Set `Numerals(language: "spa", romanAndLetterCodes: true)` to enable the following readings.
 With `romanPlaces`, a canonical uppercase Roman numeral from I through MMMCMXCIX
-uses the language’s cardinal readings. In Spanish, `XIX` reads as `diecinueve`.
+uses the language’s readings for the corresponding digits. In Spanish, `XIX` reads as `diecinueve`.
+`romanMinLength` defaults to one. Polish sets it to two so the conjunction `I`
+keeps its ordinary spelling while `III` can be read as `trzecim`.
 The `letterNames` table adds spoken names for a sequence of letters in a token with
 digits. Spanish `B2` accepts both `b dos` and `be dos`. A letter by itself keeps its
 ordinary spelling. Literal spellings match first, so `MI casa` still matches `mi casa`.
