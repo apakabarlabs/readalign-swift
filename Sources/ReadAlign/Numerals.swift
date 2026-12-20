@@ -272,6 +272,6 @@ public struct Numerals: Sendable {
     static let pair = 2
     static let groupSize = 3
     static let hundred = 100
-    private static let thousand = 1000
+    static let thousand = 1000
     private static let yearsEnd = 10_000
 }

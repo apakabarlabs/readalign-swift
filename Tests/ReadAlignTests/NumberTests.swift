@@ -24,6 +24,18 @@ struct NumberFile: Codable {
 }
 
 struct NumberTests {
+    struct Phrase: Codable {
+        let language: String
+        let text: String
+        let figures: String
+    }
+
+    @Test(arguments: Corpus.load("figures.yaml", as: [Phrase].self))
+    func writesFigures(_ sample: Phrase) throws {
+        let numbers = try #require(Numerals(language: sample.language))
+        #expect(numbers.figures(in: sample.text) == sample.figures)
+    }
+
     struct Word: Codable {
         let language: String
         let word: String

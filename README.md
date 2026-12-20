@@ -144,6 +144,10 @@ The other way round, a recogniser may hear every word and write several with no 
 
 ### Numbers
 
+Use `figures(in:)` for a second spelling of the same phrase.
+It rewrites “one day in two thousand and eighteen” as “one day in 2018”.
+A standalone cardinal one stays unchanged because it can also be an article or pronoun.
+
 Use `values` to get the integer readings of a single token before comparing similar spellings.
 For words this covers 0 through 99 and the numbers and scales listed in the language table.
 For figures, `14%` gives 14 and a decimal fraction gives an empty set.
@@ -305,7 +309,7 @@ Two things it does not hold, and cannot, because neither reaches the result:
 ## Install
 
 ```swift
-.package(url: "https://github.com/apakabarlabs/readalign-swift", from: "0.30.0")
+.package(url: "https://github.com/apakabarlabs/readalign-swift", from: "0.31.0")
 ```
 
 Before 1.0, a minor release may change the API. Pin an exact version when that matters to you.

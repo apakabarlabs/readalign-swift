@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.31.0
+
+### Added
+- `Numerals.figures` rewrites number words as digits in a phrase. It keeps a standalone
+  cardinal one in words and marks ordinals according to the language.
+
 ## 0.30.0
 
 ### Changed
