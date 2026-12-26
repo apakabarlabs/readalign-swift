@@ -58,14 +58,6 @@ struct Alignment {
         numerals?.language.readingForm(text) ?? TranscriptAligner.fold(text)
     }
 
-    func written(_ parts: ArraySlice<String>, together token: String) -> Bool {
-        guard Numerals.hasFigures(token) || parts.contains(where: Numerals.hasFigures) else {
-            return false
-        }
-        return !token.isEmpty && parts.allSatisfy { !$0.isEmpty }
-            && codeForm(parts.joined()) == codeForm(token)
-    }
-
     func said(_ parts: ArraySlice<String>, as readings: Numerals.Readings) -> Bool {
         joinable(parts) && readings.says(parts.joined(separator: " "))
     }
@@ -78,6 +70,11 @@ struct Alignment {
         }
         guard !Numerals.hasFigures(expected[row]) else { return -.infinity }
         if saysPartByPart(row, heardFrom: column - span + 1, span: span) { return 1 }
+        if parts.contains(where: Numerals.hasFigures) {
+            let previous = row > 0 ? expected[row - 1] : nil
+            return vouches(written: [expected[row]], heard: parts, after: previous)
+                ? 1 : mismatchPenalty
+        }
         guard joinable(parts), !expected[row].isEmpty else { return mismatchPenalty }
         let joined = parts.joined()
         if equivalent?(expected[row], joined, row > 0 ? expected[row - 1] : nil) == true {
@@ -119,7 +116,11 @@ struct Alignment {
         if let readings = reading(heardReadings, at: column) {
             return said(parts, as: readings) ? 1 : -.infinity
         }
-        guard !Numerals.hasFigures(heard[column]) else { return -.infinity }
+        guard !Numerals.hasFigures(heard[column]) else {
+            let previous = row >= span ? expected[row - span] : nil
+            let vouched = vouches(written: parts, heard: [heard[column]], after: previous)
+            return span <= Rules.shared.vouchedJoinSpan && vouched ? 1 : -.infinity
+        }
         guard span <= Rules.shared.vouchedJoinSpan else {
             return spelledOut(parts, as: heard[column]) ? 1 : -.infinity
         }
@@ -134,11 +135,6 @@ struct Alignment {
             return spelledOut(parts, as: heard[column]) ? 1 : -.infinity
         }
         return worth(TranscriptAligner.similarity(joined, heard[column]), against: joinThreshold)
-    }
-
-    func spelledOut(_ parts: ArraySlice<String>, as heard: String) -> Bool {
-        joinable(parts) && !heard.isEmpty
-            && TranscriptAligner.fold(parts.joined()) == TranscriptAligner.fold(heard)
     }
 
     func joinedExpectedSpans(endingAt row: Int, heardAt column: Int) -> ClosedRange<Int> {
