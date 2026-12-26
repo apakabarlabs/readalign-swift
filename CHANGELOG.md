@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.34.0
+
+### Added
+- `Framing.all` lists the silences a recording is heard again in, every lead of
+  the shared `framings.yaml` with every tail of it, and `Framing.framed` puts one of
+  them around the samples; `Framing.silence(at:)` counts the samples on each side.
+
 ## 0.33.0
 
 ### Fixed

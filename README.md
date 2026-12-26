@@ -75,6 +75,16 @@ let spans = TranscriptAligner.align(expected: words, heard: heard, duration: dur
 let cuts = SilenceHold.widened(spans, samples: samples, sampleRate: 16_000)
 ```
 
+### Hearing one recording in several framings
+
+What a recogniser answers for one and the same speech turns on the silence around it, and a speaker starts and stops a recording wherever they please. `Framing.all` lists every lead silence of `framings.yaml` with every tail silence of it, leads first, and `framed` puts one of them around the samples, each side counted to the nearest whole sample; `silence(at:)` gives those two counts to a caller that keeps its samples in a buffer of its own. Hearing a recording in all of them, and reading what it was heard as over all of them, answers for the speech rather than for one framing of it.
+
+```swift
+let answers = Framing.all.map { framing in
+    recognise(framing.framed(samples, sampleRate: 16_000))
+}
+```
+
 ### Reading what a recogniser answered
 
 A recogniser answers in tokens, not in words: `▁be`, `aut`, `y's`. `Words.spoken` gathers them into words, timed from the token each opens with to the one it closes with. A token opening with `▁`, a space or `|` opens a word; marks at either end of a word are the model's punctuation and are left off, while marks inside it stay, because `beauty's` and `self-substantial` are words and `beautys` is not. What is left off at an end is every code point that is not a letter, a combining mark or a number (Unicode `L`, `M`, `N`), so an accent stays on its letter and a joiner goes; a sign stays only beside a figure standing as a character of its own, so `$1́` is `1́`.
@@ -281,13 +291,15 @@ A word with figures in it is never merely alike another: `1983` and `1985` share
 
 ## What is shared with the other ports
 
-Three things live as data rather than as code, so that a port in another language reads them instead of holding its own copy.
+Four things live as data rather than as code, so that a port in another language reads them instead of holding its own copy.
 
 `Sources/ReadAlign/Resources/rules.yaml` holds every number the alignment is tuned to: the two bars, the price of a gap and of a bad pair, the shortest span a word can be found at, the letters the English weighting counts as vowels, the letters that carry their mark through the letter itself, the marks that join one consonant to the next, the six that decide how a word is held through the silence after it and widened into the silence around it, and the four that decide where a recording is cut into pieces. Changing one of them changes every port, rather than leaving them quietly apart.
 
 Where a word is cut into letters is in there too, and it has to be. Every platform answers that question, and they answer it differently and at different vintages: one cuts a zero-width joiner away from the word it joins, another breaks a joined pair of consonants in two, and a third answers whatever the phone's operating system happens to know. A library whose whole claim is that three ports read one word cannot leave that to the platform, so the cutting is done here, by rules written down, and pinned letter by letter in the cases.
 
 `Sources/ReadAlign/Resources/numbers.yaml` holds how each language says a number, described under [Numbers](#numbers); the one rule that spells a number from it is code, the same in every port.
+
+`Sources/ReadAlign/Resources/framings.yaml` holds the silences a recording is heard again in, described under [Hearing one recording in several framings](#hearing-one-recording-in-several-framings).
 
 One thing is still the platform's: which general category a character belongs to. The three runtimes carry that table at different Unicode vintages, so a character added to Unicode more recently than the oldest of them may be read as a letter by two ports and not by the third. Across the whole Basic Multilingual Plane that is 137 characters of 50412, all of them recent additions; it is a known edge rather than a disagreement about how words are read.
 
